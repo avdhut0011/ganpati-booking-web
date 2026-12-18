@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from decimal import Decimal
 from typing import Optional, List, Any, Dict, Union
 from datetime import datetime
 
@@ -12,18 +13,23 @@ class CreateBookingRequest(BaseModel):
     statueNumber: str
     statueImageBase64: Optional[str] = ""
     bookingDate: Optional[str] = ""
-    totalAmount: float
-    advanceAmount: float
+    totalAmount: Decimal
+    advanceAmount: Decimal
     paymentMode: Optional[str] = "कॅश"
     bookedByOwner: Optional[str] = "शिव"
 
-class MarkPaidRequest(BaseModel):
+class Operation(BaseModel):
+    requestId: Optional[str] = Field(None, min_length=8, max_length=96)
+    expectedNet: Optional[Decimal] = None
+
+
+class MarkPaidRequest(Operation):
     finalPaymentMode: Optional[str] = "कॅश"
     finalPaymentOwner: Optional[str] = "शिव"
-    paidAmount: Optional[float] = None
+    paidAmount: Optional[Decimal] = None
     final_payment_mode: Optional[str] = None
     final_payment_owner: Optional[str] = None
-    paid_amount: Optional[float] = None
+    paid_amount: Optional[Decimal] = None
 
     @property
     def mode(self) -> str:
@@ -34,12 +40,14 @@ class MarkPaidRequest(BaseModel):
         return self.final_payment_owner or self.finalPaymentOwner or "शिव"
 
     @property
-    def amount(self) -> Optional[float]:
+    def amount(self) -> Optional[Decimal]:
         if self.paid_amount is not None:
             return self.paid_amount
         return self.paidAmount
 
-class CancelRequest(BaseModel):
+class CancelRequest(Operation):
+    refundAmount: Decimal = Decimal("0")
+    refundMode: str = "CASH"
     cancellationReason: Optional[str] = ""
     cancellationOwner: Optional[str] = "शिव"
     cancellation_reason: Optional[str] = None
@@ -55,7 +63,25 @@ class CancelRequest(BaseModel):
     def owner(self) -> str:
         return self.cancellation_owner or self.cancellationOwner or "शिव"
 
+class RefundRequest(Operation):
+    refundAmount: Decimal
+    refundMode: str
+    refundOwner: Optional[str] = None
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class BookingOut(BaseModel):
+    season: int
+    fulfillment: str
+    handoverMethod: str
+    scheduledAt: Optional[str] = None
+    handoverNote: Optional[str] = ""
+    recipient: Optional[str] = ""
+    completedAt: Optional[str] = None
+    completedBy: Optional[str] = None
+    transactions: list[dict] = Field(default_factory=list)
+    grossAmount: float = 0
+    refundedAmount: float = 0
     id: Optional[int] = None
     rowIndex: Optional[int] = None
     bookingId: str

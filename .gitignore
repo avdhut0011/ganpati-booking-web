@@ -89,3 +89,8 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+backups/
+*.gbbackup
+
+dist-android/

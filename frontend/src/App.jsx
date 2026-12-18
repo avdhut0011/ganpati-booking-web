@@ -5,6 +5,7 @@ import OwnerAuth from './pages/OwnerAuth';
 import AdminDashboard from './pages/AdminDashboard';
 import FirstTimeSetup from './pages/FirstTimeSetup';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './i18n/LanguageContext';
 import LoadingSpinner from './components/shared/LoadingSpinner';
 
 const ProtectedRoute = ({ children }) => {
@@ -69,7 +70,7 @@ function AppRoutes() {
         } 
       />
       <Route 
-        path="/admin/dashboard" 
+        path="/admin/dashboard/:page?"
         element={
           <ProtectedRoute>
             <AdminDashboard />
@@ -84,11 +85,13 @@ function AppRoutes() {
 
 function App() {
   return (
+    <LanguageProvider>
     <AuthProvider>
       <Router>
         <AppRoutes />
       </Router>
     </AuthProvider>
+    </LanguageProvider>
   );
 }
 

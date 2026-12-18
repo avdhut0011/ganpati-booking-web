@@ -9,7 +9,7 @@ if db_url.startswith("postgres://"):
 
 engine_kwargs = {}
 if db_url.startswith("sqlite"):
-    engine_kwargs["connect_args"] = {"check_same_thread": False}
+    engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
 else:
     # PostgreSQL Production Pool Settings
     engine_kwargs["pool_pre_ping"] = True
@@ -27,3 +27,11 @@ def get_db():
     finally:
         db.close()
 
+
+
+def stall_rows(db, model):
+    """Request-scoped tenant records. Missing authentication must fail closed."""
+    query = db.query(model).filter(model.stall_id == db.info["stall_id"])
+    if hasattr(model, "season") and "season" in db.info:
+        query = query.filter(model.season == db.info["season"])
+    return query

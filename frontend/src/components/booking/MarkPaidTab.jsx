@@ -1,10 +1,15 @@
+import { RecordFields, formatMoney } from '../shared/RecordTable';
+import { useLanguage } from "../../i18n/LanguageContext";
+import { fileLink } from '../../api/client';
+import { financialError, requestId } from '../../api/bookingApi';
 import React, { useState } from 'react';
 import { searchBooking, markBookingPaid } from '../../api/bookingApi';
 import Alert from '../shared/Alert';
 
 const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) => {
+  const { tr, t } = useLanguage();
   const validOwners = React.useMemo(() => {
-    return (ownersList || []).filter(o => o && o !== 'सुपर अॅडमिन' && o !== 'admin');
+    return (ownersList || []).filter(Boolean);
   }, [ownersList]);
 
   const [query, setQuery] = useState('');
@@ -53,6 +58,7 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
           setPayload({
             finalPaymentMode: 'कॅश',
             finalPaymentOwner: activeOwner || '',
+            requestId: requestId(), expectedNet: res.booking.advanceAmount,
             paidAmount: res.booking.balanceAmount || 0
           });
         }
@@ -73,8 +79,8 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
       const res = await markBookingPaid(booking.bookingId, payload);
       if (res && res.success) {
         const savedBooking = { ...booking };
-        const pdfPath = savedBooking.pdfBillUrl || `/uploads/pdfs/Bill_${savedBooking.bookingId}.pdf`;
-        const isFull = (payload.paidAmount || 0) >= (savedBooking.balanceAmount || 0);
+        const pdfPath = fileLink(res.pdfUrl);
+        const isFull = res.booking.bookingStatus === 'PAID';
         
         setSuccessData({
           bookingId: savedBooking.bookingId,
@@ -97,16 +103,14 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
         setMessage({ type: 'error', text: res ? res.message : 'अपडेट करण्यात त्रुटी.' });
       }
     } catch (e) {
-      setMessage({ type: 'error', text: 'पेमेंट अपडेट करताना सर्व्हर त्रुटी आली.' });
+      setMessage({ type: 'error', text: financialError(e) });
     }
     setLoading(false);
   };
 
   const getWhatsappPaidLink = () => {
     if (!successData) return '#';
-    const pdfFullLink = successData.pdfUrl.startsWith('http') 
-      ? successData.pdfUrl 
-      : `${window.location.origin}${successData.pdfUrl}`;
+    const pdfFullLink = successData.pdfUrl;
 
     const text = 
       `🚩 *${activeStall?.stallName || 'गणपती बाप्पा'} - बाकी जमा पावती (RECEIPT)* 🚩\n\n` +
@@ -115,20 +119,20 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
       `✅ *स्थिती:* ${successData.isFullPayment ? 'PAID (पूर्ण जमा)' : 'BOOKED (अंशतः जमा)'}\n` +
       `💳 *पेमेंट प्रकार:* ${successData.finalPaymentMode}\n` +
       `👤 *जमा घेणारा:* ${successData.finalPaymentOwner}\n` +
-      `📄 *मराठी बिल PDF डाऊनलोड करा:*\n${pdfFullLink}\n\n` +
+      (successData.pdfUrl ? `📄 *मराठी बिल PDF (लिंक २४ तास वैध):*\n${pdfFullLink}\n\n` : '') +
       "🌺 *॥ गणपती बाप्पा मोरया ॥* 🌺";
     return `https://api.whatsapp.com/send?phone=91${successData.mobileNumber}&text=${encodeURIComponent(text)}`;
   };
 
   return (
-    <div className="card">
+    <div className="card entry-page">
       <div className="card-header">
         <div>
           <h2 className="card-title">
             <i className="fa-solid fa-hand-holding-dollar" style={{ color: 'var(--success)' }}></i>
-            <span>शिल्लक बाकी रक्कम जमा करणे</span>
+            <span>{tr("शिल्लक बाकी रक्कम जमा करणे")}</span>
           </h2>
-          <p className="card-subtitle">बुकिंग शोधून उर्वरित किंवा अंशतः बाकी रक्कम जमा करा व पावती द्या</p>
+          <p className="card-subtitle">{tr("बुकिंग शोधून उर्वरित किंवा अंशतः बाकी रक्कम जमा करा व पावती द्या")}</p>
         </div>
       </div>
 
@@ -147,38 +151,38 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ color: 'var(--success-dark)', margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <i className="fa-solid fa-circle-check" style={{ fontSize: '22px', color: 'var(--success)' }}></i>
-              <span>बाकी रक्कम जमा नोंदणी यशस्वी! ({successData.isFullPayment ? 'PAID - पूर्ण जमा' : 'अंशतः जमा'})</span>
+              <span>{tr("बाकी रक्कम जमा नोंदणी यशस्वी! (")}{tr(successData.isFullPayment ? 'PAID - पूर्ण जमा' : 'अंशतः जमा')})</span>
             </h3>
             <button type="button" onClick={() => setSuccessData(null)} style={{ background: 'transparent', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--text-subtle)' }}>✕</button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginTop: '16px', background: 'rgba(255,255,255,0.75)', padding: '14px 18px', borderRadius: 'var(--radius-sm)' }}>
             <div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>बुकिंग क्रमांक</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{tr("बुकिंग क्रमांक")}</div>
               <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--primary)' }}>{successData.bookingId}</div>
             </div>
             <div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>ग्राहकाचे नाव</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{tr("ग्राहकाचे नाव")}</div>
               <div style={{ fontSize: '15px', fontWeight: 700 }}>{successData.customerName}</div>
             </div>
             <div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>मूर्ती क्रमांक</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{tr("मूर्ती क्रमांक")}</div>
               <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--success-dark)' }}>{successData.statueNumber}</div>
             </div>
             <div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>आता जमा केलेली रक्कम</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{tr("आता जमा केलेली रक्कम")}</div>
               <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--success)' }}>₹ {parseFloat(successData.paidAmount || 0).toLocaleString('en-IN')}</div>
             </div>
           </div>
           
           <div style={{ display: 'flex', gap: '12px', marginTop: '18px', flexWrap: 'wrap' }}>
-            <a href={successData.pdfUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
+            {successData.pdfUrl && (<a href={successData.pdfUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
               <i className="fa-solid fa-file-pdf"></i>
-              <span>अपडेटेड मराठी बिल PDF पहा / प्रिंट</span>
-            </a>
+              <span>{tr("अपडेटेड मराठी बिल PDF पहा / प्रिंट")}</span>
+            </a>)}
             <a href={getWhatsappPaidLink()} target="_blank" rel="noreferrer" className="btn btn-whatsapp">
               <i className="fa-brands fa-whatsapp" style={{ fontSize: '17px' }}></i>
-              <span>WhatsApp वर पावती पाठवा</span>
+              <span>{tr("WhatsApp वर पावती पाठवा")}</span>
             </a>
           </div>
         </div>
@@ -191,38 +195,38 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
           <input 
             type="text" 
             className="form-control" 
-            placeholder="बुकिंग आयडी (उदा. GB-2026-0001), मोबाईल नंबर किंवा मूर्ती क्र. शोधा" 
+            placeholder={tr("बुकिंग आयडी (उदा. GB-2026-0001), मोबाईल नंबर किंवा मूर्ती क्र. शोधा")}
             value={query} 
             onChange={e => setQuery(e.target.value)} 
           />
         </div>
         <button type="submit" className="btn btn-primary" style={{ whiteSpace: 'nowrap', padding: '0 24px' }} disabled={loading}>
           {loading ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-magnifying-glass"></i>}
-          <span>शोधा</span>
+          <span>{tr("शोधा")}</span>
         </button>
       </form>
 
       {booking && (
-        <div style={{ background: 'var(--surface-subtle)', border: '1.5px solid var(--border)', padding: '22px', borderRadius: 'var(--radius-md)' }}>
+        <div className="entry-section">
           <div className="form-section-header" style={{ marginTop: 0 }}>
             <i className="fa-solid fa-file-invoice"></i>
-            <span>बुकिंग माहिती व शिल्लक बाकी हिशोब</span>
+            <span>{tr("बुकिंग माहिती व शिल्लक बाकी हिशोब")}</span>
           </div>
           
-          <div className="grid-3" style={{ marginBottom: '18px', background: '#FFFFFF', padding: '16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>बुकिंग आयडी:</span> <div style={{ color: 'var(--primary)', fontWeight: 800 }}>{booking.bookingId}</div></div>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>ग्राहकाचे नाव:</span> <div style={{ fontWeight: 700 }}>{booking.customerName}</div></div>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>मोबाईल:</span> <div>📞 {booking.mobileNumber}</div></div>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>मूर्ती क्रमांक:</span> <div style={{ color: 'var(--success-dark)', fontWeight: 700 }}>{booking.statueNumber}</div></div>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>एकूण रक्कम:</span> <div style={{ fontWeight: 700 }}>₹ {parseFloat(booking.totalAmount || 0).toLocaleString('en-IN')}</div></div>
-            <div><span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>आधी जमा रक्कम:</span> <div style={{ color: 'var(--success)', fontWeight: 700 }}>₹ {parseFloat(booking.advanceAmount || 0).toLocaleString('en-IN')}</div></div>
+          <div className="entry-totals">
+            <RecordFields fields={[
+              [t('बुकिंग क्र.','Booking no.'),booking.bookingId],
+              [t('ग्राहक','Customer'),booking.customerName],
+              [t('मोबाईल','Mobile'),booking.mobileNumber],
+              [t('मूर्ती क्र.','Idol no.'),booking.statueNumber],
+              [t('एकूण रक्कम','Total'),formatMoney(booking.totalAmount)],
+              [t('आधी जमा','Previously received'),formatMoney(booking.advanceAmount)]
+            ]}/>
           </div>
 
           {/* EDITABLE DEPOSIT AMOUNT INPUT */}
           <div className="form-group" style={{ background: '#FFF8EB', padding: '18px', borderRadius: 'var(--radius-sm)', border: '1.5px solid var(--warning-border)', marginBottom: '18px' }}>
-            <label htmlFor="paidAmountInput" className="form-label" style={{ fontSize: '14px', color: 'var(--warning-dark)' }}>
-              💰 आता जमा करायची नवीन रक्कम (₹):
-            </label>
+            <label htmlFor="paidAmountInput" className="form-label" style={{ fontSize: '14px', color: 'var(--warning-dark)' }}>{tr("💰 आता जमा करायची नवीन रक्कम (₹):")}</label>
             <div className="input-icon-wrap">
               <i className="fa-solid fa-indian-rupee-sign input-icon" style={{ color: 'var(--primary)' }}></i>
               <input 
@@ -233,34 +237,34 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
                 value={payload.paidAmount} 
                 onChange={e => {
                   const val = parseFloat(e.target.value) || 0;
-                  const capped = Math.min(Math.max(0, val), booking.balanceAmount || 0);
+                  const capped = val;
                   setPayload({...payload, paidAmount: capped});
                 }} 
-                min="0"
+                min="0.01"
                 max={booking.balanceAmount || 0}
-                step="1"
+                step="0.01"
               />
             </div>
 
             {/* LIVE CALCULATION SUMMARY */}
             <div style={{ marginTop: '14px', background: '#FFFFFF', padding: '14px 18px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13.5px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>आधी जमा झालेली रक्कम:</span>
+                <span style={{ color: 'var(--text-muted)' }}>{tr("आधी जमा झालेली रक्कम:")}</span>
                 <strong>₹ {parseFloat(booking.advanceAmount || 0).toLocaleString('en-IN')}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13.5px', color: 'var(--success)' }}>
-                <span>+ आता नवीन जमा:</span>
+                <span>{tr("+ आता नवीन जमा:")}</span>
                 <strong>₹ {parseFloat(payload.paidAmount || 0).toLocaleString('en-IN')}</strong>
               </div>
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700 }}>उर्वरित बाकी येणे:</span>
+                <span style={{ fontWeight: 700 }}>{tr("उर्वरित बाकी येणे:")}</span>
                 <span style={{ 
                   fontSize: '18px', 
                   fontWeight: 800, 
                   color: (parseFloat(booking.balanceAmount || 0) - parseFloat(payload.paidAmount || 0)) <= 0 ? 'var(--success)' : 'var(--primary)' 
                 }}>
                   ₹ {Math.max(0, parseFloat(booking.balanceAmount || 0) - parseFloat(payload.paidAmount || 0)).toLocaleString('en-IN')}
-                  {(parseFloat(booking.balanceAmount || 0) - parseFloat(payload.paidAmount || 0)) <= 0 && ' (पूर्ण पेड ✅)'}
+                  {tr((parseFloat(booking.balanceAmount || 0) - parseFloat(payload.paidAmount || 0)) <= 0 && ' (पूर्ण पेड ✅)')}
                 </span>
               </div>
             </div>
@@ -268,58 +272,50 @@ const MarkPaidTab = ({ onRefresh, activeOwner, ownersList = [], activeStall }) =
 
           {/* PAYMENT MODE TILES */}
           <div className="form-group">
-            <label className="form-label">अंतिम पेमेंट प्रकार (Payment Mode) <span className="required">*</span></label>
+            <label className="form-label">{tr("पेमेंट पद्धत ")}<span className="required">*</span></label>
             <div className="radio-tiles-grid">
               {[
                 { id: 'कॅश', icon: 'fa-solid fa-money-bill-wave', label: 'कॅश (Cash)' },
                 { id: 'UPI', icon: 'fa-solid fa-qrcode', label: 'UPI / QR' },
                 { id: 'ऑनलाईन', icon: 'fa-solid fa-building-columns', label: 'ऑनलाईन (Bank)' }
               ].map(item => (
-                <div 
+                <button type="button" aria-pressed={payload.finalPaymentMode===item.id}
                   key={item.id}
                   className={`radio-tile-card ${payload.finalPaymentMode === item.id ? 'selected' : ''}`}
                   onClick={() => setPayload({ ...payload, finalPaymentMode: item.id })}
                 >
                   <i className={`${item.icon} radio-tile-icon`}></i>
-                  <span className="radio-tile-label">{item.label}</span>
-                </div>
+                  <span className="radio-tile-label">{tr(item.label)}</span>
+                </button>
               ))}
             </div>
           </div>
 
           {/* COLLECTING OWNER TILES */}
           <div className="form-group" style={{ marginTop: '16px' }}>
-            <label className="form-label">रक्कम जमा घेणारा मालक (Payment Owner) <span className="required">*</span></label>
-            <div className="radio-tiles-grid">
-              {validOwners.map(owner => (
-                <div 
-                  key={owner}
-                  className={`radio-tile-card ${payload.finalPaymentOwner === owner ? 'selected' : ''}`}
-                  onClick={() => setPayload({ ...payload, finalPaymentOwner: owner })}
-                >
-                  <i className="fa-solid fa-user-check radio-tile-icon"></i>
-                  <span className="radio-tile-label">{owner}</span>
-                </div>
-              ))}
-            </div>
+            <label className="form-label">{tr("रक्कम घेणारे ")}<span className="required">*</span></label>
+            <select className="form-control" aria-label={t('रक्कम घेणारे','Collected by')}
+              value={payload.finalPaymentOwner} onChange={event=>setPayload({...payload,finalPaymentOwner:event.target.value})}>
+              {validOwners.map(owner=><option key={owner} value={owner}>{owner}</option>)}
+            </select>
           </div>
 
           <button 
             type="button"
             className="btn btn-success btn-block" 
             onClick={handlePay} 
-            disabled={loading || (payload.paidAmount || 0) <= 0} 
+            disabled={loading || payload.paidAmount <= 0 || payload.paidAmount > booking.balanceAmount}
             style={{ padding: '14px', fontSize: '15px', marginTop: '20px' }}
           >
             {loading ? (
               <>
                 <i className="fa-solid fa-spinner fa-spin"></i>
-                <span>अपडेट करत आहे...</span>
+                <span>{tr("अपडेट करत आहे...")}</span>
               </>
             ) : (
               <>
                 <i className="fa-solid fa-circle-check"></i>
-                <span>₹{parseFloat(payload.paidAmount || 0).toLocaleString('en-IN')} जमा नोंदवा {payload.paidAmount >= (booking.balanceAmount || 0) ? "→ 'PAID' (पूर्ण जमा)" : "→ अंशतः बाकी नोंदवा"}</span>
+                <span>₹{parseFloat(payload.paidAmount || 0).toLocaleString('en-IN')}{tr(" जमा नोंदवा ")}{tr(payload.paidAmount >= (booking.balanceAmount || 0) ? "→ 'PAID' (पूर्ण जमा)" : "→ अंशतः बाकी नोंदवा")}</span>
               </>
             )}
           </button>

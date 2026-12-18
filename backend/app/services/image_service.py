@@ -1,3 +1,4 @@
+from uuid import uuid4
 import base64
 import os
 from app.config import settings
@@ -14,7 +15,7 @@ def save_statue_image(base64_data: str, booking_id: str) -> str:
             encoded = base64_data
             
         decoded_data = base64.b64decode(encoded)
-        filename = f"{booking_id}.jpg"
+        filename = f"{uuid4().hex}.jpg"
         filepath = os.path.join(settings.PHOTOS_DIR, filename)
         
         with open(filepath, "wb") as f:

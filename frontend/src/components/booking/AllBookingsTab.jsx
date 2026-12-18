@@ -1,6 +1,11 @@
+import { useLanguage } from "../../i18n/LanguageContext";
+import { useAuth } from '../../context/AuthContext';
+import BookingRecords from './BookingRecords';
+import RecordTable, { formatMoney } from '../shared/RecordTable';
 import React, { useState, useMemo } from 'react';
 
 const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall }) => {
+  const { t } = useLanguage();
   const [search, setSearch] = useState('');
   const [searchType, setSearchType] = useState('ALL');
   const [startDate, setStartDate] = useState('');
@@ -60,6 +65,7 @@ const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall
     });
   }, [safeList, search, searchType, startDate, endDate, ownerFilter, statusFilter]);
 
+  const {adminUser} = useAuth();
   const stats = useMemo(() => {
     let totalBusiness = 0;
     let totalCash = 0;
@@ -68,7 +74,8 @@ const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall
     let paidCount = 0;
     let bookedCount = 0;
     let cancelledCount = 0;
-    const ownerMap = {};
+    const ownerMap = Object.create(null);
+    let opening = 0;
 
     function getOwner(name) {
       const clean = name ? String(name).trim() : 'इतर';
@@ -81,11 +88,7 @@ const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall
     filteredBookings.forEach(b => {
       const status = (b.bookingStatus || '').toUpperCase();
       const totalAmt = parseFloat(b.totalAmount) || 0;
-      const advAmt = parseFloat(b.advanceAmount) || 0;
       const balAmt = parseFloat(b.balanceAmount) || 0;
-      const advMode = (b.paymentMode || '').toUpperCase();
-      const advOwner = b.bookedByOwner || 'शिव';
-
       if (status === 'CANCELLED') {
         cancelledCount++;
       } else {
@@ -98,25 +101,36 @@ const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall
         }
       }
 
-      // Revenue Attribution: advance_amount from ALL bookings (including CANCELLED) is retained
-      const advOwnerObj = getOwner(advOwner);
-      advOwnerObj.bookingsCount++;
-      if (advMode.includes('कॅश') || advMode.includes('CASH')) {
-        totalCash += advAmt;
-        advOwnerObj.cashCollected += advAmt;
-      } else {
-        totalUpi += advAmt;
-        advOwnerObj.upiCollected += advAmt;
+      getOwner(b.bookedByOwner).bookingsCount++;
+      for (const row of b.transactions || []) {
+        if (row.kind === 'OPENING') {
+          opening += row.amountPaise;
+          continue;
+        }
+        const collector = getOwner(row.collector);
+        if (row.mode === 'CASH') {
+          totalCash += row.amountPaise;
+          collector.cashCollected += row.amountPaise;
+        } else {
+          totalUpi += row.amountPaise;
+          collector.upiCollected += row.amountPaise;
+        }
       }
     });
 
-    const totalReceived = totalCash + totalUpi;
+    for (const item of Object.values(ownerMap)) {
+      item.cashCollected /= 100;
+      item.upiCollected /= 100;
+    }
+    const totalReceived = (totalCash + totalUpi + opening) / 100;
+    totalCash /= 100;
+    totalUpi /= 100;
     const cashPct = totalReceived > 0 ? Math.round((totalCash / totalReceived) * 100) : 0;
     const upiPct = totalReceived > 0 ? Math.round((totalUpi / totalReceived) * 100) : 0;
 
     return {
       totalBusiness,
-      totalReceived,
+      totalReceived, opening: opening / 100,
       totalCash,
       totalUpi,
       totalPending,
@@ -138,350 +152,72 @@ const AllBookingsTab = ({ bookings = [], onRefresh, ownersList = [], activeStall
     setStatusFilter('ALL');
   };
 
-  const getWhatsappLink = (b) => {
-    const text = 
-      `🚩 *${activeStall?.stallName || 'गणपती बाप्पा'} - गणपती बाप्पा बुकिंग पावती* 🚩\n\n` +
-      `नमस्कार *${b.customerName}* जी,\n` +
-      "आपले गणपती बाप्पा बुकिंग तपशील:\n\n" +
-      `🆔 *बुकिंग क्रमांक:* ${b.bookingId}\n` +
-      `📄 *मराठी बिल PDF डाऊनलोड करा:*\n${window.location.origin}${b.pdfBillUrl}\n\n` +
-      "🌺 *॥ गणपती बाप्पा मोरया ॥* 🌺";
-    return `https://api.whatsapp.com/send?phone=91${b.mobileNumber}&text=${encodeURIComponent(text)}`;
-  };
-
-  return (
-    <div>
-      {/* FILTER & SEARCH CARD */}
-      <div className="card" style={{ marginBottom: '20px' }}>
-        <div className="card-header">
-          <div>
-            <h3 className="card-title">
-              <i className="fa-solid fa-sliders" style={{ color: 'var(--primary)' }}></i>
-              <span>बुकिंग शोध व फिल्टर (Search & Filters)</span>
-            </h3>
-            <p className="card-subtitle">नाव, मोबाईल, आयडी, तारीख किंवा मालकानुसार रेकॉर्ड्स फिल्टर करा</p>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters}>
-              <i className="fa-solid fa-rotate-left"></i> रीसेट
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onRefresh}>
-              <i className="fa-solid fa-arrows-rotate"></i> रिफ्रेश
-            </button>
-          </div>
+  const ownerOptions = [...new Set([...ownersList, ...safeList.map(row=>row.bookedByOwner)].filter(Boolean))];
+  const statusOptions = [
+    ['ALL', t('सर्व बुकिंग','All bookings')],
+    ['BOOKED', t('बाकी असलेले','Outstanding')],
+    ['PAID', t('पूर्ण जमा','Paid')],
+    ['CANCELLED', t('रद्द','Cancelled')]
+  ];
+  const ownerColumns = [
+    {key:'name',label:t('कर्मचारी','Employee'),className:'record-wrap',sortValue:row=>row.name},
+    {key:'bookingsCount',label:t('बुकिंग','Bookings'),className:'record-number',sortValue:row=>row.bookingsCount},
+    {key:'cashCollected',label:t('रोख','Cash'),className:'record-number',render:row=>formatMoney(row.cashCollected)},
+    {key:'upiCollected',label:t('UPI / बँक','UPI / Bank'),className:'record-number',render:row=>formatMoney(row.upiCollected)},
+    {key:'total',label:t('एकूण जमा','Net collection'),className:'record-number',render:row=>formatMoney(row.cashCollected+row.upiCollected)}
+  ];
+  return <div className="record-workspace">
+    <section className="card">
+      <div className="record-section-head">
+        <h2 className="record-section-title">{t('बुकिंग नोंदवही','Booking register')}</h2>
+        <div className="record-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters}>{t('रीसेट','Reset')}</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={onRefresh}><i className="fa-solid fa-arrows-rotate" aria-hidden="true"/> {t('रिफ्रेश','Refresh')}</button>
         </div>
-
-        {/* QUICK STATUS FILTER PILLS */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', overflowX: 'auto', paddingBottom: '4px' }}>
-          {[
-            { id: 'ALL', label: 'सर्व बुकिंग्ज', count: safeList.length },
-            { id: 'BOOKED', label: '⏳ बाकी असणारे (BOOKED)', count: safeList.filter(b => b.bookingStatus === 'BOOKED').length },
-            { id: 'PAID', label: '✅ पूर्ण पेड (PAID)', count: safeList.filter(b => b.bookingStatus === 'PAID').length },
-            { id: 'CANCELLED', label: '🛑 रद्द (CANCELLED)', count: safeList.filter(b => b.bookingStatus === 'CANCELLED').length }
-          ].map(pill => (
-            <button
-              key={pill.id}
-              type="button"
-              onClick={() => setStatusFilter(pill.id)}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-full)',
-                border: statusFilter === pill.id ? '1.5px solid var(--primary)' : '1px solid var(--border)',
-                background: statusFilter === pill.id ? 'var(--primary-subtle)' : '#FFFFFF',
-                color: statusFilter === pill.id ? 'var(--primary-dark)' : 'var(--text-main)',
-                fontWeight: 600,
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                whiteSpace: 'nowrap',
-                transition: 'var(--transition)'
-              }}
-            >
-              <span>{pill.label}</span>
-              <span style={{ 
-                background: statusFilter === pill.id ? 'var(--primary)' : 'var(--surface-subtle)', 
-                color: statusFilter === pill.id ? '#FFFFFF' : 'var(--text-muted)',
-                fontSize: '11px',
-                padding: '1px 6px',
-                borderRadius: '10px'
-              }}>{pill.count}</span>
-            </button>
-          ))}
-        </div>
-        
-        <div className="grid-4">
-          <div className="form-group">
-            <label className="form-label">शोध फील्ड (Field)</label>
-            <select className="form-control" value={searchType} onChange={e => setSearchType(e.target.value)}>
-              <option value="ALL">सर्व फील्ड्स (All Fields)</option>
-              <option value="NAME">ग्राहकाचे नाव (Name)</option>
-              <option value="MOBILE">मोबाईल नंबर (Mobile)</option>
-              <option value="ID">बुकिंग आयडी (Booking ID)</option>
-              <option value="STATUE">मूर्ती क्रमांक (Statue No)</option>
+      </div>
+      <div className="record-filter-bar">
+        {statusOptions.map(([status,label])=><button type="button" key={status} aria-pressed={statusFilter===status} onClick={()=>setStatusFilter(status)}>
+          {label}<span className="record-count">{status==='ALL'?safeList.length:safeList.filter(row=>row.bookingStatus===status).length}</span>
+        </button>)}
+      </div>
+      <div className="record-toolbar">
+        <input type="search" className="form-control" aria-label={t('बुकिंग शोधा','Search bookings')}
+          placeholder={t('नाव, मोबाईल, बुकिंग क्र. किंवा मूर्ती','Name, mobile, booking no. or idol')}
+          value={search} onChange={event=>setSearch(event.target.value)}/>
+      </div>
+      <details className="record-advanced">
+        <summary>{t('अधिक फिल्टर','More filters')}{(searchType!=='ALL'||startDate||endDate||ownerFilter!=='ALL') && ' •'}</summary>
+        <div className="record-form-grid">
+          <label>{t('शोध फील्ड','Search field')}
+            <select className="form-control" value={searchType} onChange={event=>setSearchType(event.target.value)}>
+              {[['ALL','सर्व','All'],['NAME','नाव','Name'],['MOBILE','मोबाईल','Mobile'],['ID','बुकिंग क्र.','Booking no.'],['STATUE','मूर्ती क्र.','Idol no.']]
+                .map(([value,mr,en])=><option value={value} key={value}>{t(mr,en)}</option>)}
             </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">शोधा (Search Query)</label>
-            <div className="input-icon-wrap">
-              <i className="fa-solid fa-magnifying-glass input-icon"></i>
-              <input type="text" className="form-control" placeholder="उदा. नाव, मोबाईल किंवा मूर्ती क्र." value={search} onChange={e => setSearch(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">दिनांक पासून (From)</label>
-            <input type="date" className="form-control" value={startDate} onChange={e => setStartDate(e.target.value)} />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">दिनांक पर्यंत (To)</label>
-            <input type="date" className="form-control" value={endDate} onChange={e => setEndDate(e.target.value)} />
-          </div>
+          </label>
+          <label>{t('पासून','From')}<input type="date" className="form-control" value={startDate} onChange={event=>setStartDate(event.target.value)}/></label>
+          <label>{t('पर्यंत','To')}<input type="date" className="form-control" value={endDate} onChange={event=>setEndDate(event.target.value)}/></label>
+          <label>{t('बुकिंग करणारे','Booked by')}
+            <select className="form-control" value={ownerFilter} onChange={event=>setOwnerFilter(event.target.value)}>
+              <option value="ALL">{t('सर्व कर्मचारी','All employees')}</option>
+              {ownerOptions.map(owner=><option value={owner} key={owner}>{owner}</option>)}
+            </select>
+          </label>
         </div>
+      </details>
+    </section>
+    <BookingRecords rows={filteredBookings} stall={activeStall} resetKey={[search,searchType,startDate,endDate,ownerFilter,statusFilter].join('|')}/>
+    {adminUser.role !== 'owner' && <details className="dw-disclosure">
+      <summary>{t('निवडलेल्या बुकिंगचा हिशेब','Summary of filtered bookings')}</summary>
+      <div className="record-metrics">
+        {[[t('निव्वळ जमा','Net received'),stats.totalReceived],[t('रोख','Cash'),stats.totalCash],
+          [t('UPI / बँक','UPI / Bank'),stats.totalUpi],[t('बाकी','Outstanding'),stats.totalPending]].map(([label,value])=>
+          <div key={label}><small>{label}</small><strong>{formatMoney(value)}</strong></div>)}
       </div>
-
-      {/* BOOKINGS HIGH-DENSITY TABLE */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '24px' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-subtle)' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <i className="fa-solid fa-list-check" style={{ color: 'var(--primary)' }}></i>
-            <span>नोंदवलेली सर्व बुकिंग्ज ({filteredBookings.length})</span>
-          </h3>
-        </div>
-
-        {filteredBookings.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-            <i className="fa-regular fa-folder-open" style={{ fontSize: '36px', color: 'var(--text-subtle)', marginBottom: '12px', display: 'block' }}></i>
-            <p style={{ fontWeight: 600 }}>कोणतेही जुळणारे बुकिंग रेकॉर्ड सापडले नाही.</p>
-            <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters} style={{ marginTop: '8px' }}>
-              फिल्टर रीसेट करा
-            </button>
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '45px', textAlign: 'center' }}>क्र.</th>
-                  <th>बुकिंग आयडी</th>
-                  <th>दिनांक</th>
-                  <th>ग्राहक माहिती</th>
-                  <th>मूर्ती क्र.</th>
-                  <th>रक्कम तपशील</th>
-                  <th>बुकिंग करणारा</th>
-                  <th>ऑडिट / पेमेंट माहिती</th>
-                  <th>स्थिती</th>
-                  <th style={{ textAlign: 'center' }}>कृती / पावती</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredBookings.map((b, i) => {
-                  const totalAmt = parseFloat(b.totalAmount) || 0;
-                  const advAmt = parseFloat(b.advanceAmount) || 0;
-                  const balAmt = parseFloat(b.balanceAmount) || 0;
-                  const status = (b.bookingStatus || '').toUpperCase();
-                  let badgeClass = 'badge-booked';
-                  if (status === 'PAID') badgeClass = 'badge-paid';
-                  if (status === 'CANCELLED') badgeClass = 'badge-cancelled';
-
-                  const customerInitial = (b.customerName || 'ग').charAt(0).toUpperCase();
-
-                  return (
-                    <tr key={b.bookingId || i}>
-                      <td style={{ textAlign: 'center', color: 'var(--text-subtle)', fontWeight: 600 }}>{i + 1}</td>
-                      <td>
-                        <strong style={{ color: 'var(--primary)', fontFamily: 'monospace', fontSize: '13px' }}>{b.bookingId}</strong>
-                      </td>
-                      <td style={{ whiteSpace: 'nowrap', fontSize: '13px' }}>{b.bookingDate}</td>
-                      <td>
-                        <div className="customer-cell">
-                          <div className="customer-avatar">{customerInitial}</div>
-                          <div>
-                            <div style={{ fontWeight: 700 }}>{b.customerName}</div>
-                            <small style={{ color: 'var(--text-muted)' }}>📞 {b.mobileNumber}</small>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <span style={{ 
-                          fontWeight: 700, 
-                          background: 'var(--surface-subtle)', 
-                          padding: '3px 8px', 
-                          borderRadius: 'var(--radius-xs)', 
-                          border: '1px solid var(--border)' 
-                        }}>
-                          {b.statueNumber}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>एकूण: ₹{totalAmt.toLocaleString('en-IN')}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--success-dark)', fontWeight: 600 }}>जमा: ₹{advAmt.toLocaleString('en-IN')}</div>
-                        <div style={{ fontSize: '13px', fontWeight: 800, color: balAmt > 0 ? 'var(--primary)' : 'var(--success)' }}>
-                          बाकी: ₹{balAmt.toLocaleString('en-IN')}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{b.bookedByOwner}</div>
-                        <small style={{ color: 'var(--text-subtle)' }}>({b.paymentMode})</small>
-                      </td>
-                      <td>
-                        {status === 'PAID' ? (
-                          <div style={{ fontSize: '12px', color: 'var(--success-dark)' }}>
-                            <strong>जमा:</strong> {b.finalPaymentOwner || b.bookedByOwner}<br/>
-                            <small style={{ color: 'var(--text-muted)' }}>{b.finalPaymentMode || b.paymentMode} • {b.finalPaymentDate || '-'}</small>
-                          </div>
-                        ) : status === 'CANCELLED' ? (
-                          <div style={{ fontSize: '12px', color: 'var(--danger-dark)' }}>
-                            <strong>रद्द:</strong> {b.cancellationOwner || '-'}<br/>
-                            <small style={{ color: 'var(--text-muted)' }}>{b.cancellationReason || 'ग्राहकाची विनंती'}</small>
-                          </div>
-                        ) : (
-                          <span style={{ color: 'var(--warning-dark)', fontSize: '12px', fontWeight: 500 }}>
-                            <i className="fa-regular fa-clock"></i> बाकी येणे
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`badge ${badgeClass}`}>{status}</span>
-                      </td>
-                      <td>
-                        {b.pdfBillUrl ? (
-                          <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
-                            <a 
-                              href={b.pdfBillUrl} 
-                              target="_blank" 
-                              rel="noreferrer" 
-                              className="btn btn-primary btn-sm" 
-                              title="मराठी बिल PDF उघडा"
-                              style={{ padding: '5px 8px' }}
-                            >
-                              <i className="fa-solid fa-file-pdf"></i>
-                            </a>
-                            <a 
-                              href={getWhatsappLink(b)} 
-                              target="_blank" 
-                              rel="noreferrer" 
-                              className="btn btn-whatsapp btn-sm" 
-                              title="WhatsApp पावती पाठवा"
-                              style={{ padding: '5px 8px' }}
-                            >
-                              <i className="fa-brands fa-whatsapp"></i>
-                            </a>
-                          </div>
-                        ) : '-'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* REVENUE & OWNER PERFORMANCE ANALYTICS */}
-      <div className="card" style={{ background: '#FFFFFF', border: '1.5px solid var(--border)' }}>
-        <div className="card-header">
-          <div>
-            <h3 className="card-title">
-              <i className="fa-solid fa-chart-pie" style={{ color: 'var(--secondary)' }}></i>
-              <span>संकलन व मालक कार्यक्षमता विश्लेषण (Performance Analytics)</span>
-            </h3>
-            <p className="card-subtitle">रोख, ऑनलाईन जमा व को-ओनर संकलन लीडरबोर्ड</p>
-          </div>
-        </div>
-
-        {/* METRICS ROW */}
-        <div className="grid-4" style={{ marginBottom: '24px' }}>
-          <div className="stat-card">
-            <div className="stat-icon-wrap stat-icon-success">
-              <i className="fa-solid fa-vault"></i>
-            </div>
-            <div className="stat-content">
-              <h4>एकूण संकलित रक्कम</h4>
-              <div className="stat-value" style={{ color: 'var(--success)' }}>₹ {stats.totalReceived.toLocaleString('en-IN')}</div>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon-wrap stat-icon-primary">
-              <i className="fa-solid fa-money-bill-wave"></i>
-            </div>
-            <div className="stat-content">
-              <h4>रोख संकलन (Cash)</h4>
-              <div className="stat-value" style={{ color: 'var(--primary)' }}>₹ {stats.totalCash.toLocaleString('en-IN')}</div>
-              <small style={{ color: 'var(--text-subtle)', fontSize: '11.5px' }}>{stats.cashPct}% रोख प्रमाण</small>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon-wrap stat-icon-secondary">
-              <i className="fa-solid fa-qrcode"></i>
-            </div>
-            <div className="stat-content">
-              <h4>ऑनलाईन / UPI</h4>
-              <div className="stat-value" style={{ color: 'var(--secondary)' }}>₹ {stats.totalUpi.toLocaleString('en-IN')}</div>
-              <small style={{ color: 'var(--text-subtle)', fontSize: '11.5px' }}>{stats.upiPct}% ऑनलाईन प्रमाण</small>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon-wrap stat-icon-warning">
-              <i className="fa-solid fa-clock-rotate-left"></i>
-            </div>
-            <div className="stat-content">
-              <h4>एकूण बाकी रक्कम</h4>
-              <div className="stat-value" style={{ color: 'var(--primary)' }}>₹ {stats.totalPending.toLocaleString('en-IN')}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* OWNER PERFORMANCE LEADERBOARD TABLE */}
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th style={{ width: '45px', textAlign: 'center' }}>क्र.</th>
-                <th>सह-मालक (Co-owner)</th>
-                <th style={{ textAlign: 'center' }}>नोंदवलेली बुकिंग्ज</th>
-                <th style={{ textAlign: 'right' }}>रोख जमा (Cash ₹)</th>
-                <th style={{ textAlign: 'right' }}>ऑनलाईन जमा (UPI ₹)</th>
-                <th style={{ textAlign: 'right' }}>एकूण संकलन (Total ₹)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(stats.ownerMap).length === 0 ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>कोणताही डेटा उपलब्ध नाही.</td></tr>
-              ) : (
-                Object.keys(stats.ownerMap).map((key, idx) => {
-                  const o = stats.ownerMap[key];
-                  const totalColl = o.cashCollected + o.upiCollected;
-                  return (
-                    <tr key={key}>
-                      <td style={{ textAlign: 'center', color: 'var(--text-subtle)', fontWeight: 600 }}>{idx + 1}</td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
-                          <i className="fa-solid fa-user-check" style={{ color: 'var(--primary)' }}></i>
-                          <span>{o.name}</span>
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{o.bookingsCount}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--primary)' }}>₹ {o.cashCollected.toLocaleString('en-IN')}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--secondary)' }}>₹ {o.upiCollected.toLocaleString('en-IN')}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--success-dark)', fontSize: '15px' }}>₹ {totalColl.toLocaleString('en-IN')}</td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
+      {stats.opening>0 && <p>{t('जुनी जमा समाविष्ट','Includes opening balance')} {formatMoney(stats.opening)}</p>}
+      <RecordTable columns={ownerColumns} rows={Object.values(stats.ownerMap)} rowKey={row=>row.name}
+        caption={t('कर्मचारी हिशेब','Employee collections')}/>
+    </details>}
+  </div>;
 };
 
 export default AllBookingsTab;

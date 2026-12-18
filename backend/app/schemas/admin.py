@@ -1,3 +1,4 @@
+from app.schemas.stall import CreateStallRequest
 from pydantic import BaseModel, ConfigDict
 from typing import Optional, List, Dict, Any
 
@@ -37,6 +38,7 @@ class RegisterOwnerRequest(BaseModel):
     display_name: Optional[str] = ""
 
 class UpdateOwnerRequest(BaseModel):
+    stallId: Optional[int] = None
     displayName: Optional[str] = None
     display_name: Optional[str] = None
     isActive: Optional[bool] = None
@@ -68,5 +70,5 @@ class SetupStatusResponse(SchemaBase):
     hasOwner: bool
 
 class FirstTimeSetupRequest(SchemaBase):
-    stall: Dict[str, Any]
+    stall: CreateStallRequest
     owner: RegisterOwnerRequest

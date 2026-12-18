@@ -1,5 +1,5 @@
 # Production Dockerfile for Ganpati Booking Backend
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 # Prevent Python from writing .pyc files & buffer stdout
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -9,6 +9,7 @@ WORKDIR /app
 
 # Install system dependencies, Chromium for crisp PDF generation, and Devanagari fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    postgresql-client \
     chromium \
     fonts-noto-core \
     fonts-noto-extra \
@@ -16,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
     libcairo2 \
-    libgdk-pixbuf2.0-0 \
+    libgdk-pixbuf-2.0-0 \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -36,4 +37,4 @@ RUN mkdir -p static/uploads/photos static/uploads/pdfs static/fonts
 EXPOSE 8000
 
 # Run with production Uvicorn settings
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--no-access-log"]

@@ -33,9 +33,6 @@ def upload_file_to_s3(file_path: str, object_key: str, content_type: str = "appl
             return f"https://{settings.AWS_S3_CUSTOM_DOMAIN}/{object_key}"
         else:
             return f"https://{settings.AWS_S3_BUCKET_NAME}.s3.{settings.AWS_REGION}.amazonaws.com/{object_key}"
-    except ClientError as e:
-        print(f"[AWS S3] Upload failed for {object_key}: {e}")
-        return ""
     except Exception as e:
         print(f"[AWS S3] Unexpected error uploading {object_key}: {e}")
         return ""

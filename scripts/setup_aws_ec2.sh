@@ -31,7 +31,6 @@ echo "🔒 Configuring UFW Firewall..."
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-sudo ufw allow 8000/tcp
 sudo ufw --force enable
 
-echo "✅ Server Setup Complete! You can now clone your repository and run: docker compose up -d --build"
+echo "✅ Server Setup Complete! You can now clone your repository and run: the steps in RELEASE.md"

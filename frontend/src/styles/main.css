@@ -1054,3 +1054,25 @@ button, input, select, textarea {
   .admin-main-content { padding: 16px; }
 }
 
+
+.language-toggle {
+  display:inline-flex;align-items:center;gap:2px;padding:3px;
+  border:1px solid #dedbd6;border-radius:9px;background:#f8f6f3;
+  flex-shrink:0;
+}
+.language-toggle button,
+.desk-head .language-toggle button {
+  background:transparent;color:#62574e;border:0;border-radius:6px;
+  font:inherit;font-size:13px;font-weight:600;padding:7px 10px;cursor:pointer;
+}
+.language-toggle button[aria-pressed="true"],
+.desk-head .language-toggle button[aria-pressed="true"] {
+  background:#fff;color:#9a3f15;box-shadow:0 1px 3px #3b230f24;
+}
+.language-toggle button:focus-visible {outline:2px solid #a74113;outline-offset:1px}
+.auth-language {display:flex;width:max-content;margin:0 0 14px auto}
+@media(max-width:650px) {
+  .counter-page .top-bar-actions {flex-wrap:wrap}
+  .counter-page .language-toggle {order:2}
+  .desk-head .language-toggle {margin-left:auto}
+}

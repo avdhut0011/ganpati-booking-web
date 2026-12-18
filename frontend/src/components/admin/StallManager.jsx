@@ -1,283 +1,108 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useLanguage } from "../../i18n/LanguageContext";
+import React, { useEffect, useState } from 'react';
 import { getStalls, createStall, updateStall } from '../../api/adminApi';
-import Alert from '../shared/Alert';
-import LoadingSpinner from '../shared/LoadingSpinner';
+import { useAuth } from '../../context/AuthContext';
+import './team.css';
+import RecordTable, { StatusBadge } from '../shared/RecordTable';
+import RecordDialog from '../shared/RecordDialog';
 
-const StallManager = () => {
-  const [stalls, setStalls] = useState([]);
+const empty = { stallName:'', stallNumber:'', locationAddress:'', contactPhone:'', contactEmail:'' };
+const fields = [
+  ['stallName','स्टॉलचे नाव'], ['stallNumber','स्टॉल क्रमांक'], ['locationAddress','पत्ता'],
+  ['contactPhone','संपर्क मोबाईल'], ['contactEmail','ईमेल']
+];
+
+export default function StallManager({ openTeam, openStall, onChanged }) {
+  const { tr, t } = useLanguage();
+  const { activeStall, updateActiveStall } = useAuth();
+  const [rows, setRows] = useState([]);
+  const [draft, setDraft] = useState(null);
+  const [query, setQuery] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingStall, setEditingStall] = useState(null);
-  const [message, setMessage] = useState(null);
 
-  // New Stall Form
-  const [formData, setFormData] = useState({
-    stallName: '',
-    stallNumber: 'स्टॉल क्र.१०',
-    locationAddress: '',
-    contactPhone: '',
-    contactEmail: ''
-  });
-
-  const fetchStalls = useCallback(async () => {
+  async function load() {
     try {
-      setLoading(true);
       const list = await getStalls();
-      setStalls(Array.isArray(list) ? list : []);
-    } catch (err) {
-      console.error("Fetch stalls error:", err);
-      setMessage({ type: 'error', text: 'स्टॉल माहिती लोड करताना त्रुटी आली.' });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setRows(list);
+      onChanged(list);
+    } catch { setMessage('स्टॉल लोड करता आले नाहीत.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    fetchStalls();
-  }, [fetchStalls]);
-
-  const handleCreateSubmit = async (e) => {
+  async function save(e) {
     e.preventDefault();
-    setMessage(null);
+    if (busy) return;
+    setBusy(true);
     try {
-      const res = await createStall(formData);
-      if (res && res.success) {
-        setMessage({ type: 'success', text: res.message || 'नवीन स्टॉल यशस्वीरीत्या तयार झाला!' });
-        setShowAddForm(false);
-        setFormData({
-          stallName: '',
-          stallNumber: 'स्टॉल क्र.१०',
-          locationAddress: '',
-          contactPhone: '',
-          contactEmail: ''
-        });
-        fetchStalls();
-      } else {
-        setMessage({ type: 'error', text: res ? res.message : 'स्टॉल तयार करताना त्रुटी आली.' });
-      }
-    } catch (err) {
-      setMessage({ 
-        type: 'error', 
-        text: err.response?.data?.detail || 'सर्व्हर त्रुटी आली (फक्त सुपर अॅडमिन नवीन स्टॉल तयार करू शकतात).' 
-      });
-    }
-  };
+      const details = Object.fromEntries(fields.map(([key]) => [key, draft[key].trim()]));
+      const res = draft.id
+        ? await updateStall(draft.id, { ...details, isActive:draft.isActive })
+        : await createStall({ ...details, admin:{
+            displayName:draft.name, username:draft.username, password:draft.password
+          } });
+      if (activeStall.id === res.stall.id) updateActiveStall(res.stall);
+      setDraft(null);
+      setQuery('');
+      setMessage(res.message);
+      await load();
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      setMessage(typeof detail === 'string' ? detail : 'स्टॉल व ॲडमिनचे तपशील तपासा.');
+    } finally { setBusy(false); }
+  }
 
-  const handleUpdateSubmit = async (e) => {
-    e.preventDefault();
-    if (!editingStall) return;
-    setMessage(null);
-    try {
-      const res = await updateStall(editingStall.id, editingStall);
-      if (res && res.success) {
-        setMessage({ type: 'success', text: 'स्टॉल माहिती अद्ययावत झाली!' });
-        setEditingStall(null);
-        fetchStalls();
-      } else {
-        setMessage({ type: 'error', text: res ? res.message : 'अपडेट अयशस्वी.' });
-      }
-    } catch (err) {
-      setMessage({ type: 'error', text: 'स्टॉल माहिती अपडेट करताना त्रुटी आली.' });
-    }
-  };
-
-  return (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '2px solid var(--border)', paddingBottom: '12px' }}>
-        <h3 style={{ color: 'var(--secondary)', margin: 0 }}>
-          <i className="fa-solid fa-store"></i> मूर्ती स्टॉल व्यवस्थापन (Multi-Tenant Stall Management)
-        </h3>
-        <button 
-          className="btn btn-primary" 
-          onClick={() => { setShowAddForm(!showAddForm); setEditingStall(null); }}
-        >
-          {showAddForm ? <><i className="fa-solid fa-xmark"></i> फॉर्म बंद करा</> : <><i className="fa-solid fa-plus"></i> ➕ नवीन स्टॉल जोडा</>}
-        </button>
-      </div>
-
-      {message && <Alert type={message.type} message={message.text} onClose={() => setMessage(null)} />}
-
-      {/* CREATE STALL FORM */}
-      {showAddForm && (
-        <form onSubmit={handleCreateSubmit} style={{ marginBottom: '25px', padding: '20px', background: '#fffdf9', border: '2.5px solid var(--primary)', borderRadius: '14px' }}>
-          <h4 style={{ color: 'var(--primary)', marginBottom: '15px' }}>➕ नवीन स्टॉल (Tenant Stall) जोडा</h4>
-          <div className="grid-2">
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>स्टॉलचे नाव (Stall Name) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. सदिच्छा कला केंद्र किंवा जय गणेश कला मंदिर" 
-                value={formData.stallName} 
-                onChange={e => setFormData({ ...formData, stallName: e.target.value })} 
-                required 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>स्टॉल क्रमांक (Stall Number) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. स्टॉल क्र.१० किंवा स्टॉल क्र.१५" 
-                value={formData.stallNumber} 
-                onChange={e => setFormData({ ...formData, stallNumber: e.target.value })} 
-                required 
-              />
-            </div>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label style={{ fontWeight: 'bold' }}>पत्ता / ठिकाण (Location Address) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक" 
-                value={formData.locationAddress} 
-                onChange={e => setFormData({ ...formData, locationAddress: e.target.value })} 
-                required 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>संपर्क मोबाईल (Contact Phone) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. 8390397800 किंवा ९१५८१९९३००" 
-                value={formData.contactPhone} 
-                onChange={e => setFormData({ ...formData, contactPhone: e.target.value })} 
-                required 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>ईमेल आयडी (Contact Email)</label>
-              <input 
-                type="email" 
-                className="form-control" 
-                placeholder="उदा. contact@stall.com" 
-                value={formData.contactEmail} 
-                onChange={e => setFormData({ ...formData, contactEmail: e.target.value })} 
-              />
-            </div>
-          </div>
-          <button type="submit" className="btn btn-success" style={{ marginTop: '15px', padding: '10px 20px', fontWeight: 'bold' }}>
-            <i className="fa-solid fa-check"></i> स्टॉल तयार करा (Create Stall)
-          </button>
-        </form>
-      )}
-
-      {/* EDIT STALL FORM */}
-      {editingStall && (
-        <form onSubmit={handleUpdateSubmit} style={{ marginBottom: '25px', padding: '20px', background: '#fef9e7', border: '2.5px solid var(--secondary)', borderRadius: '14px' }}>
-          <h4 style={{ color: 'var(--secondary)', marginBottom: '15px' }}>✏️ स्टॉल माहिती संपादन (Edit Stall #{editingStall.id})</h4>
-          <div className="grid-2">
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>स्टॉलचे नाव (Stall Name)</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={editingStall.stallName || editingStall.stall_name || ''} 
-                onChange={e => setEditingStall({ ...editingStall, stallName: e.target.value, stall_name: e.target.value })} 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>स्टॉल क्रमांक (Stall Number)</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={editingStall.stallNumber || editingStall.stall_number || ''} 
-                onChange={e => setEditingStall({ ...editingStall, stallNumber: e.target.value, stall_number: e.target.value })} 
-              />
-            </div>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label style={{ fontWeight: 'bold' }}>पत्ता / ठिकाण (Location Address)</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={editingStall.locationAddress || editingStall.location_address || ''} 
-                onChange={e => setEditingStall({ ...editingStall, locationAddress: e.target.value, location_address: e.target.value })} 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>संपर्क मोबाईल (Contact Phone)</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={editingStall.contactPhone || editingStall.contact_phone || ''} 
-                onChange={e => setEditingStall({ ...editingStall, contactPhone: e.target.value, contact_phone: e.target.value })} 
-              />
-            </div>
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>ईमेल (Contact Email)</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={editingStall.contactEmail || editingStall.contact_email || ''} 
-                onChange={e => setEditingStall({ ...editingStall, contactEmail: e.target.value, contact_email: e.target.value })} 
-              />
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
-            <button type="submit" className="btn btn-success"><i className="fa-solid fa-save"></i> बदल जतन करा</button>
-            <button type="button" className="btn" onClick={() => setEditingStall(null)} style={{ background: '#7f8c8d', color: 'white' }}>रद्द करा</button>
-          </div>
-        </form>
-      )}
-
-      {/* STALLS TABLE */}
-      {loading ? (
-        <LoadingSpinner text="स्टॉल यादी लोड होत आहे..." />
-      ) : (
-        <div className="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>क्र.</th>
-                <th>कोड (Code)</th>
-                <th>स्टॉलचे नाव (Stall Name)</th>
-                <th>स्टॉल क्र. (Stall No.)</th>
-                <th>पत्ता (Location)</th>
-                <th>मोबाईल / संपर्क</th>
-                <th>स्थिती</th>
-                <th>कृती (Action)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stalls.length === 0 ? (
-                <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '20px', color: '#7f8c8d' }}>
-                    कोणताही स्टॉल सापडला नाही.
-                  </td>
-                </tr>
-              ) : (
-                stalls.map((s, idx) => (
-                  <tr key={s.id}>
-                    <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{idx + 1}</td>
-                    <td><code>{s.stallCode || s.stall_code}</code></td>
-                    <td><strong style={{ color: 'var(--secondary)' }}>🏬 {s.stallName || s.stall_name}</strong></td>
-                    <td><span className="badge badge-booked">{s.stallNumber || s.stall_number}</span></td>
-                    <td style={{ fontSize: '13px' }}>{s.locationAddress || s.location_address || '-'}</td>
-                    <td><strong>{s.contactPhone || s.contact_phone || '-'}</strong></td>
-                    <td>
-                      <span className={`badge ${s.isActive ?? s.is_active ? 'badge-paid' : 'badge-cancelled'}`}>
-                        {s.isActive ?? s.is_active ? '🟢 Active' : '🔴 Inactive'}
-                      </span>
-                    </td>
-                    <td>
-                      <button 
-                        className="btn btn-primary" 
-                        style={{ padding: '5px 10px', fontSize: '12.5px', fontWeight: 'bold' }} 
-                        onClick={() => { setEditingStall({ ...s }); setShowAddForm(false); }}
-                      >
-                        <i className="fa-solid fa-pen-to-square"></i> संपादन
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+  const visible = rows.filter(s => [s.stallName,s.stallCode,s.stallNumber,...s.admins.map(a => a.username)]
+    .join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="team-page">
+    <div className="card team-bar">
+      <div><h3>{tr("सर्व स्टॉल · ")}{rows.length}</h3><small>{tr("सक्रिय ")}{rows.filter(s => s.isActive).length}{tr(" · ॲडमिन नेमणे बाकी ")}{rows.filter(s => !s.admins.length).length}</small></div>
+      <input className="form-control" aria-label={tr("स्टॉल शोधा")} placeholder={tr("स्टॉल, कोड किंवा ॲडमिन शोधा")} value={query} onChange={e => setQuery(e.target.value)} />
+      <button className="btn btn-primary" disabled={busy} onClick={() => { setDraft({...empty,name:'',username:'',password:''}); setMessage(''); }}>{tr("+ नवीन स्टॉल")}</button>
     </div>
-  );
-};
-
-export default StallManager;
+    {message && !draft && <div role="status" className="team-warning">{tr(message)}</div>}
+    {draft && <RecordDialog title={draft.id?t('स्टॉल संपादन','Edit stall'):t('नवीन स्टॉल व ॲडमिन','New stall and admin')}
+      subtitle={draft.id?draft.stallCode:undefined} onClose={()=>{if(!busy)setDraft(null);}}
+      footer={<><button type="button" className="btn btn-outline" disabled={busy} onClick={()=>setDraft(null)}>{t('रद्द करा','Cancel')}</button>
+        <button type="submit" form="stall-form" className="btn btn-primary" disabled={busy}>{t('जतन करा','Save')}</button></>}>
+      {message && <p role="status" className="team-warning">{tr(message)}</p>}
+      <form id="stall-form" onSubmit={save}>
+      <h3>{t('स्टॉल माहिती','Stall details')}</h3>
+      <div className="team-fields">
+        {fields.map(([key,label]) => <label key={key}>{tr(label)}
+          <input className="form-control" type={key==='contactEmail'?'email':'text'} required={!draft.id && key!=='contactEmail'}
+            value={draft[key] || ''} onChange={e => setDraft({...draft,[key]:e.target.value})}/>
+        </label>)}
+      </div>
+      {draft.id ? <p><label><input type="checkbox" checked={draft.isActive}
+        onChange={e => setDraft({...draft,isActive:e.target.checked})}/>{tr(" स्टॉल सक्रिय")}</label>
+        <small>{tr("स्टॉल बंद केल्यास त्याच्या ॲडमिन आणि कर्मचाऱ्यांचा प्रवेश थांबेल.")}</small></p> : <>
+        <h3>{tr("स्टॉल ॲडमिन")}</h3>
+        <div className="team-fields">
+          <label>{tr("पूर्ण नाव")}<input required className="form-control" value={draft.name} onChange={e => setDraft({...draft,name:e.target.value})}/></label>
+          <label>{tr("युझरनेम")}<input required className="form-control" autoComplete="off" value={draft.username} onChange={e => setDraft({...draft,username:e.target.value})}/></label>
+          <label>{tr("पासवर्ड · किमान १० अक्षरे")}<input required minLength={10} type="password" autoComplete="new-password" className="form-control" value={draft.password} onChange={e => setDraft({...draft,password:e.target.value})}/></label>
+        </div>
+      </>}
+      </form>
+    </RecordDialog>}
+    <RecordTable caption={t('स्टॉल नोंदवही','Stall directory')} rows={visible} rowKey={row=>row.id} key={query}
+      empty={loading?t('लोड होत आहे…','Loading…'):t('स्टॉल सापडला नाही.','No stalls found.')}
+      columns={[
+        {key:'stallName',label:t('स्टॉलचे नाव','Stall name'),className:'record-wrap',sortValue:row=>row.stallName,render:row=><button type="button" className="record-link" onClick={()=>openStall(row.id)}>{row.stallName}</button>},
+        {key:'stallCode',label:t('कोड','Code'),sortValue:row=>row.stallCode},
+        {key:'stallNumber',label:t('क्रमांक','Number')},
+        {key:'contactPhone',label:t('मोबाईल','Phone')},
+        {key:'locationAddress',label:t('पत्ता','Address'),className:'record-wrap'},
+        {key:'admins',label:t('ॲडमिन','Admins'),className:'record-wrap',render:row=>row.admins.length?row.admins.map(admin=>admin.displayName).join(', '):<span className="record-due">{t('ॲडमिन नेमा','Assign admin')}</span>},
+        {key:'team',label:t('टीम','Team'),className:'record-number',render:row=>row.activeUsers+' / '+row.totalUsers},
+        {key:'status',label:t('स्थिती','Status'),render:row=><StatusBadge status={row.isActive?'ACTIVE':'DISABLED'}/>},
+        {key:'actions',label:t('कृती','Actions'),render:row=><div className="record-actions">
+          <button type="button" disabled={busy} className="btn btn-outline btn-sm" onClick={()=>{setDraft(row);setMessage('');}}>{t('संपादन','Edit')}</button>
+          <button type="button" disabled={busy} className="btn btn-outline btn-sm" onClick={()=>openTeam(row.id)}>{t('टीम','Team')}</button>
+        </div>}
+      ]}/>
+  </div>;
+}

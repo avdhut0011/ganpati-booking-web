@@ -1,16 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getAdminMe, getSetupStatus, getActiveOwners } from '../api/adminApi';
 
-const DEFAULT_STALL = {
-  stallName: 'सदिच्छा कला केंद्र',
-  stallNumber: 'स्टॉल क्र.१०',
-  locationAddress: 'उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक',
-  contactPhone: '8390397800',
-  contactEmail: 'avadhutjagtap1341@gmail.com',
-  logoUrl: ''
-};
+const DEFAULT_STALL = { stallName: 'गणपती बुकिंग' };
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('ganpati_admin_token') || null);
@@ -19,6 +12,18 @@ export const AuthProvider = ({ children }) => {
   const [isConfigured, setIsConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [ownersList, setOwnersList] = useState([]);
+
+  useEffect(() => {
+    const onSessionChange = event => {
+      if (event.key === 'ganpati_admin_token' && event.newValue !== token) {
+        sessionStorage.removeItem('season');
+        sessionStorage.removeItem('selectedStall');
+        window.location.reload();
+      }
+    };
+    window.addEventListener('storage', onSessionChange);
+    return () => window.removeEventListener('storage', onSessionChange);
+  }, [token]);
 
   const refreshOwnersList = useCallback(async () => {
     try {
@@ -44,12 +49,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const initAuth = async () => {
       await fetchStallAndSetup();
-      await refreshOwnersList();
       if (token) {
         localStorage.setItem('ganpati_admin_token', token);
         try {
           const user = await getAdminMe();
+          sessionStorage.setItem('season', user.season);
           setAdminUser(user);
+          setActiveStall(user.stall);
+          await refreshOwnersList();
         } catch (err) {
           console.error("Auth init error:", err);
           logout();
@@ -65,15 +72,39 @@ export const AuthProvider = ({ children }) => {
 
   const login = (newToken, user = null, stall = null) => {
     localStorage.setItem('ganpati_admin_token', newToken);
+    sessionStorage.removeItem('season');
+    sessionStorage.removeItem('selectedStall');
+    setLoading(true);
     setToken(newToken);
     if (user) setAdminUser(user);
     if (stall) setActiveStall(stall);
     setIsConfigured(true);
-    refreshOwnersList();
+  };
+
+  const switching = React.useRef(false);
+  const switchStall = async (id, season) => {
+    if (switching.current) throw new Error('Switch in progress');
+    switching.current = true;
+    try {
+      const user = await getAdminMe({id,season});
+      if (token !== localStorage.getItem('ganpati_admin_token')) throw new Error('Session changed');
+      sessionStorage.setItem('selectedStall', user.stall.id);
+      sessionStorage.setItem('season', user.season);
+      setAdminUser(user);
+      setActiveStall(user.stall);
+      setOwnersList([]);
+      await refreshOwnersList();
+    } finally {
+      switching.current = false;
+    }
   };
 
   const logout = () => {
     localStorage.removeItem('ganpati_admin_token');
+    sessionStorage.removeItem('season');
+    sessionStorage.removeItem('selectedStall');
+    setActiveStall(DEFAULT_STALL);
+    setOwnersList([]);
     setToken(null);
     setAdminUser(null);
   };
@@ -95,6 +126,7 @@ export const AuthProvider = ({ children }) => {
       setAdminUser,
       updateActiveStall,
       fetchStallAndSetup,
+      switchStall,
       refreshOwnersList
     }}>
       {children}

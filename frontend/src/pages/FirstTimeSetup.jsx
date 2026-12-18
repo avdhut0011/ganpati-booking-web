@@ -1,3 +1,4 @@
+import { useLanguage, LanguageToggle } from "../i18n/LanguageContext";
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -5,19 +6,21 @@ import { initFirstTimeSetup } from '../api/adminApi';
 import Alert from '../components/shared/Alert';
 
 export default function FirstTimeSetup() {
+  const { tr } = useLanguage();
   const navigate = useNavigate();
   const { login } = useAuth();
 
+  const [setupKey, setSetupKey] = useState('');
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState({ message: '', type: 'info' });
 
   // Step 1: Stall Info
   const [stallForm, setStallForm] = useState({
-    stallName: 'सदिच्छा कला केंद्र',
-    stallNumber: 'स्टॉल क्र.१०',
-    locationAddress: 'उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक',
-    contactPhone: '8390397800',
+    stallName: '',
+    stallNumber: '',
+    locationAddress: '',
+    contactPhone: '',
     contactEmail: ''
   });
 
@@ -66,7 +69,7 @@ export default function FirstTimeSetup() {
         }
       };
 
-      const res = await initFirstTimeSetup(payload);
+      const res = await initFirstTimeSetup(payload, setupKey);
       if (res.success && res.access_token) {
         login(res.access_token, res.user, res.stall);
         setAlert({ message: 'सेटअप यशस्वीरीत्या पूर्ण झाला! मुख्य पानावर जात आहे...', type: 'success' });
@@ -109,15 +112,10 @@ export default function FirstTimeSetup() {
           padding: '24px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '1.8rem', fontWeight: 'bold', marginBottom: '6px' }}>
-            🌺 ॥ श्री गणेशाय नमः ॥ 🌺
-          </div>
-          <h2 style={{ fontSize: '1.5rem', margin: '4px 0', color: '#f4d03f' }}>
-            गणपती बाप्पा बुकिंग सिस्टीम
-          </h2>
-          <p style={{ fontSize: '0.95rem', opacity: 0.9, marginTop: '4px' }}>
-            प्रारंभिक माहिती व स्टॉल नोंदणी (First-Time Setup)
-          </p>
+          <LanguageToggle className="auth-language"/>
+          <div style={{ fontSize: '1.8rem', fontWeight: 'bold', marginBottom: '6px' }}>{tr("🌺 ॥ श्री गणेशाय नमः ॥ 🌺")}</div>
+          <h2 style={{ fontSize: '1.5rem', margin: '4px 0', color: '#f4d03f' }}>{tr("गणपती बाप्पा बुकिंग सिस्टीम")}</h2>
+          <p style={{ fontSize: '0.95rem', opacity: 0.9, marginTop: '4px' }}>{tr("प्रारंभिक माहिती व स्टॉल नोंदणी (First-Time Setup)")}</p>
 
           {/* Stepper Progress */}
           <div style={{
@@ -138,7 +136,7 @@ export default function FirstTimeSetup() {
               borderRadius: '20px',
               border: step === 1 ? '1px solid #f4d03f' : '1px solid transparent'
             }}>
-              <span>1. 🏬 स्टॉल माहिती</span>
+              <span>{tr("1. 🏬 स्टॉल माहिती")}</span>
             </div>
             <span style={{ fontSize: '1.2rem', color: '#f4d03f' }}>➔</span>
             <div style={{
@@ -152,7 +150,7 @@ export default function FirstTimeSetup() {
               borderRadius: '20px',
               border: step === 2 ? '1px solid #f4d03f' : '1px solid transparent'
             }}>
-              <span>2. 👤 मालक खाते</span>
+              <span>{tr("2. 👤 मालक खाते")}</span>
             </div>
           </div>
         </div>
@@ -165,20 +163,16 @@ export default function FirstTimeSetup() {
 
           {step === 1 ? (
             <form onSubmit={goToStep2}>
-              <h3 style={{ borderBottom: '2px solid #f5cba7', paddingBottom: '8px', color: '#6c3483', marginBottom: '18px' }}>
-                🏬 पायरी १: स्टॉल तपशील प्रविष्ट करा
-              </h3>
+              <h3 style={{ borderBottom: '2px solid #f5cba7', paddingBottom: '8px', color: '#6c3483', marginBottom: '18px' }}>{tr("🏬 पायरी १: स्टॉल तपशील प्रविष्ट करा")}</h3>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  स्टॉल / दुकानाचे नाव *
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("स्टॉल / दुकानाचे नाव *")}</label>
                 <input
                   type="text"
                   name="stallName"
                   value={stallForm.stallName}
                   onChange={handleStallChange}
-                  placeholder="उदा. सदिच्छा कला केंद्र"
+                  placeholder={tr("उदा. सदिच्छा कला केंद्र")}
                   required
                   style={{
                     width: '100%',
@@ -191,15 +185,13 @@ export default function FirstTimeSetup() {
               </div>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  स्टॉल क्रमांक
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("स्टॉल क्रमांक")}</label>
                 <input
                   type="text"
                   name="stallNumber"
                   value={stallForm.stallNumber}
                   onChange={handleStallChange}
-                  placeholder="उदा. स्टॉल क्र.१०"
+                  placeholder={tr("उदा. स्टॉल क्र.१०")}
                   style={{
                     width: '100%',
                     padding: '10px 14px',
@@ -211,15 +203,13 @@ export default function FirstTimeSetup() {
               </div>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  स्टॉलचा पत्ता / ठिकाण
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("स्टॉलचा पत्ता / ठिकाण")}</label>
                 <textarea
                   name="locationAddress"
                   value={stallForm.locationAddress}
                   onChange={handleStallChange}
                   rows="2"
-                  placeholder="उदा. उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक"
+                  placeholder={tr("उदा. उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक")}
                   style={{
                     width: '100%',
                     padding: '10px 14px',
@@ -232,15 +222,13 @@ export default function FirstTimeSetup() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
                 <div>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                    मोबाईल क्रमांक
-                  </label>
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("मोबाईल क्रमांक")}</label>
                   <input
                     type="tel"
                     name="contactPhone"
                     value={stallForm.contactPhone}
                     onChange={handleStallChange}
-                    placeholder="उदा. 8390397800"
+                    placeholder={tr("उदा. 8390397800")}
                     style={{
                       width: '100%',
                       padding: '10px 14px',
@@ -251,15 +239,13 @@ export default function FirstTimeSetup() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                    ईमेल आयडी (ऐच्छिक)
-                  </label>
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("ईमेल आयडी (ऐच्छिक)")}</label>
                   <input
                     type="email"
                     name="contactEmail"
                     value={stallForm.contactEmail}
                     onChange={handleStallChange}
-                    placeholder="उदा. contact@example.com"
+                    placeholder={tr("उदा. contact@example.com")}
                     style={{
                       width: '100%',
                       padding: '10px 14px',
@@ -285,26 +271,20 @@ export default function FirstTimeSetup() {
                   cursor: 'pointer',
                   boxShadow: '0 4px 12px rgba(211,84,0,0.3)'
                 }}
-              >
-                पुढे जा (Next) ➔
-              </button>
+              >{tr("पुढे जा (Next) ➔")}</button>
             </form>
           ) : (
             <form onSubmit={handleSubmit}>
-              <h3 style={{ borderBottom: '2px solid #f5cba7', paddingBottom: '8px', color: '#6c3483', marginBottom: '18px' }}>
-                👤 पायरी २: मालकाचे लॉगिन खाते तयार करा
-              </h3>
+              <h3 style={{ borderBottom: '2px solid #f5cba7', paddingBottom: '8px', color: '#6c3483', marginBottom: '18px' }}>{tr("👤 पायरी २: मालकाचे लॉगिन खाते तयार करा")}</h3>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  मालकाचे नाव (Display Name) *
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("मालकाचे नाव (Display Name) *")}</label>
                 <input
                   type="text"
                   name="displayName"
                   value={ownerForm.displayName}
                   onChange={handleOwnerChange}
-                  placeholder="उदा. शिव / अविनाश पाटील"
+                  placeholder={tr("उदा. शिव / अविनाश पाटील")}
                   required
                   style={{
                     width: '100%',
@@ -317,15 +297,13 @@ export default function FirstTimeSetup() {
               </div>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  युझरनेम (Username for Login) *
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("युझरनेम (Username for Login) *")}</label>
                 <input
                   type="text"
                   name="username"
                   value={ownerForm.username}
                   onChange={handleOwnerChange}
-                  placeholder="उदा. shiv123"
+                  placeholder={tr("उदा. shiv123")}
                   required
                   style={{
                     width: '100%',
@@ -337,12 +315,15 @@ export default function FirstTimeSetup() {
                 />
               </div>
 
+              <label>{tr("सर्व्हर सेटअप की (SETUP_KEY)")}<input type="password" autoComplete="off" required minLength={16}
+                  value={setupKey} onChange={e => setSetupKey(e.target.value)}
+                  style={{ width: '100%', marginBottom: 16, padding: 10 }} />
+              </label>
               <div style={{ marginBottom: '22px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>
-                  पासवर्ड (Password) *
-                </label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '6px', color: '#2c3e50' }}>{tr("सुपर अॅडमिन पासवर्ड (किमान १० अक्षरे) *")}</label>
                 <input
                   type="password"
+                  minLength={10}
                   name="password"
                   value={ownerForm.password}
                   onChange={handleOwnerChange}
@@ -373,9 +354,7 @@ export default function FirstTimeSetup() {
                     fontWeight: 'bold',
                     cursor: 'pointer'
                   }}
-                >
-                  ◀ मागे
-                </button>
+                >{tr("◀ मागे")}</button>
                 <button
                   type="submit"
                   disabled={loading}
@@ -392,7 +371,7 @@ export default function FirstTimeSetup() {
                     boxShadow: '0 4px 12px rgba(39,174,96,0.3)'
                   }}
                 >
-                  {loading ? 'सेटअप सेव्ह होत आहे...' : '🚀 सेटअप पूर्ण करा व अ‍ॅप सुरू करा'}
+                  {tr(loading ? 'सेटअप सेव्ह होत आहे...' : '🚀 सेटअप पूर्ण करा व अ‍ॅप सुरू करा')}
                 </button>
               </div>
             </form>

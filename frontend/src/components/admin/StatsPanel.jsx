@@ -1,17 +1,22 @@
+import RecordTable, { formatMoney, RecordFields } from '../shared/RecordTable';
+import { useLanguage } from "../../i18n/LanguageContext";
+
 import React, { useEffect, useState } from 'react';
 import { getStats } from '../../api/adminApi';
 import LoadingSpinner from '../shared/LoadingSpinner';
 
 const StatsPanel = () => {
+  const { tr, t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchStats = async () => {
+
+  const fetchStats = async (date) => {
     setLoading(true);
     setError('');
     try {
-      const data = await getStats();
+      const data = await getStats(date);
       setStats(data);
     } catch (e) {
       console.error("Stats fetch error:", e);
@@ -24,8 +29,8 @@ const StatsPanel = () => {
     fetchStats();
   }, []);
 
-  if (loading) return <LoadingSpinner text="ॲनालिटिक्स डेटा लोड होत आहे..." />;
-  if (error || !stats) return <div style={{ color: 'var(--danger)', padding: '20px', fontWeight: 'bold' }}>{error || 'डेटा उपलब्ध नाही'}</div>;
+  if (loading) return <LoadingSpinner text={tr("ॲनालिटिक्स डेटा लोड होत आहे...")} />;
+  if (error || !stats) return <div style={{ color: 'var(--danger)', padding: '20px', fontWeight: 'bold' }}>{tr(error || 'डेटा उपलब्ध नाही')}</div>;
 
   const totalRevenue = stats.total_received ?? stats.total_revenue ?? 0;
   const cashReceived = stats.total_cash_received ?? stats.cash_received ?? 0;
@@ -42,115 +47,51 @@ const StatsPanel = () => {
       count: stats.owner_stats[key].count || 0,
       cash: stats.owner_stats[key].cash || 0,
       upi: stats.owner_stats[key].upi || 0,
-      total: stats.owner_stats[key].total || 0,
+      bank: stats.owner_stats[key].bank || 0,
+      total: stats.owner_stats[key].total ?? ((stats.owner_stats[key].cash || 0) + (stats.owner_stats[key].upi || 0) + (stats.owner_stats[key].bank || 0)),
     }));
   }
 
-  return (
-    <div>
-      {/* TOP METRICS GRID */}
-      <div className="grid-4" style={{ marginBottom: '20px' }}>
-        <div className="stat-card">
-          <div className="stat-info">
-            <h4>एकूण व्यवसाय (Total Business)</h4>
-            <div className="stat-value" style={{ color: 'var(--secondary)' }}>₹ {totalBusiness.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-info">
-            <h4>एकूण संकलित (Total Received)</h4>
-            <div className="stat-value" style={{ color: 'var(--success)' }}>₹ {totalRevenue.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-info">
-            <h4>रोख जमा (Cash Received)</h4>
-            <div className="stat-value" style={{ color: '#d35400' }}>₹ {cashReceived.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-info">
-            <h4>ऑनलाईन जमा (UPI / Online)</h4>
-            <div className="stat-value" style={{ color: '#2980b9' }}>₹ {upiReceived.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
+  return <div className="record-workspace">
+    <section className="card">
+      <div className="record-section-head">
+        <h2 className="record-section-title">{t('हंगामाचा हिशेब','Season financial summary')}</h2>
+        <button type="button" className="btn btn-outline btn-sm" onClick={()=>fetchStats()}>{t('रिफ्रेश','Refresh')}</button>
       </div>
-
-      {/* STATUS COUNT BREAKDOWN */}
-      <div className="grid-4" style={{ marginBottom: '20px' }}>
-        <div className="stat-card" style={{ borderColor: 'var(--primary)' }}>
-          <div className="stat-info">
-            <h4>एकूण बुकिंग्ज (Total)</h4>
-            <div className="stat-value">{stats.total_bookings || 0}</div>
-          </div>
-        </div>
-        <div className="stat-card" style={{ borderColor: 'var(--primary)' }}>
-          <div className="stat-info">
-            <h4>बुकिंग चालू (BOOKED)</h4>
-            <div className="stat-value" style={{ color: 'var(--primary)' }}>{stats.booked_count || 0}</div>
-          </div>
-        </div>
-        <div className="stat-card" style={{ borderColor: 'var(--success)' }}>
-          <div className="stat-info">
-            <h4>पूर्ण जमा (PAID)</h4>
-            <div className="stat-value" style={{ color: 'var(--success)' }}>{stats.paid_count || 0}</div>
-          </div>
-        </div>
-        <div className="stat-card" style={{ borderColor: 'var(--danger)' }}>
-          <div className="stat-info">
-            <h4>बुकिंग रद्द (CANCELLED)</h4>
-            <div className="stat-value" style={{ color: 'var(--danger)' }}>{stats.cancelled_count || 0}</div>
-          </div>
-        </div>
+      <div className="record-metrics">
+        {[[t('एकूण व्यवसाय','Total business'),totalBusiness],[t('निव्वळ जमा','Net received'),totalRevenue],
+          [t('रोख','Cash'),cashReceived],[t('UPI + बँक','UPI + Bank'),upiReceived+(stats.total_bank_received||0)]].map(([label,value])=>
+          <div key={label}><small>{label}</small><strong>{formatMoney(value)}</strong></div>)}
       </div>
-
-      {/* OWNER PERFORMANCE TABLE */}
-      <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-          <h3 style={{ color: 'var(--primary)', margin: 0 }}>
-            👤 मालक संकलन परफॉर्मन्स (Owner Collection Performance)
-          </h3>
-          <button className="btn btn-primary" onClick={fetchStats} style={{ padding: '6px 14px', fontSize: '13px' }}>
-            <i className="fa-solid fa-rotate"></i> रिफ्रेश करा
-          </button>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>क्र.</th>
-              <th>मालकाचे नाव (Owner)</th>
-              <th>बुकिंग मोजणी (Bookings)</th>
-              <th>रोख जमा (Cash ₹)</th>
-              <th>ऑनलाईन जमा (UPI ₹)</th>
-              <th>एकूण संकलन (Total ₹)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ownerList.length === 0 ? (
-              <tr><td colSpan="6" style={{ textAlign: 'center', padding: '15px', color: '#7f8c8d' }}>कोणताही डेटा उपलब्ध नाही.</td></tr>
-            ) : (
-              ownerList.map((item, idx) => {
-                const cashVal = item.cash || 0;
-                const upiVal = item.upi || 0;
-                const totalVal = item.total || (cashVal + upiVal);
-                return (
-                  <tr key={idx}>
-                    <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{idx + 1}</td>
-                    <td><strong style={{ color: 'var(--secondary)' }}><i className="fa-solid fa-user-tag"></i> {item.name}</strong></td>
-                    <td style={{ textAlign: 'center', fontWeight: 'bold' }}>{item.count || 0}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 'bold', color: '#d35400' }}>₹ {cashVal.toLocaleString('en-IN')}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 'bold', color: '#2980b9' }}>₹ {upiVal.toLocaleString('en-IN')}</td>
-                    <td style={{ textAlign: 'right', fontWeight: '800', color: '#1e8449', fontSize: '15px' }}>₹ {totalVal.toLocaleString('en-IN')}</td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+      <RecordFields fields={[
+        [t('एकूण बुकिंग','Total bookings'),stats.total_bookings||0],
+        [t('बुकिंग चालू','Open bookings'),stats.booked_count||0],
+        [t('पूर्ण जमा','Paid'),stats.paid_count||0],
+        [t('रद्द','Cancelled'),stats.cancelled_count||0],
+        [t('बाकी','Outstanding'),formatMoney(pendingBalance)],
+        [t('एकूण जमा','Gross receipts'),formatMoney(stats.gross)],
+        [t('परतावे','Refunds'),formatMoney(stats.refunds)],
+        [t('सक्रिय बुकिंगवरील जमा','Received on active bookings'),formatMoney(stats.active_received)],
+        [t('रद्द बुकिंगवरील जमा','Retained on cancelled bookings'),formatMoney(stats.retained)],
+        [t('UPI','UPI'),formatMoney(stats.total_upi_received)],
+        [t('बँक','Bank'),formatMoney(stats.total_bank_received)],
+        [t('जुनी जमा','Opening balance'),formatMoney(stats.opening)]
+      ]}/>
+      {stats.opening>0 && <p className="dw-note">{t('जुन्या जमाची तारीख, पद्धत व कर्मचारी अज्ञात आहेत.','Opening balance has no known date, method or collector.')}</p>}
+    </section>
+    <section className="card">
+      <div className="record-section-head"><h3 className="record-section-title">{t('कर्मचारी संकलन','Employee collections')}</h3></div>
+      <RecordTable rows={ownerList} rowKey={row=>row.id??row.name} caption={t('कर्मचारी संकलन','Employee collections')}
+        columns={[
+          {key:'name',label:t('कर्मचारी','Employee'),className:'record-wrap',sortValue:row=>row.name},
+          {key:'count',label:t('बुकिंग','Bookings'),className:'record-number',sortValue:row=>row.count||0,render:row=>row.count||0},
+          {key:'cash',label:t('रोख','Cash'),className:'record-number',render:row=>formatMoney(row.cash)},
+          {key:'upi',label:'UPI',className:'record-number',render:row=>formatMoney(row.upi)},
+          {key:'bank',label:t('बँक','Bank'),className:'record-number',render:row=>formatMoney(row.bank)},
+          {key:'total',label:t('निव्वळ जमा','Net received'),className:'record-number',sortValue:row=>row.total||0,render:row=>formatMoney(row.total ?? ((row.cash||0)+(row.upi||0)+(row.bank||0)))}
+        ]}/>
+    </section>
+  </div>;
 };
 
 export default StatsPanel;

@@ -1,23 +1,13 @@
-import axios from 'axios';
-
-const api = axios.create({
-  baseURL: '/api/admin',
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+import { authenticatedClient, publicClient } from './client';
+const api = authenticatedClient('/api/admin');
+const stalls = authenticatedClient('/api/stalls');
 
 export const adminLogin = async (username, password) => {
   const formData = new URLSearchParams();
   formData.append('username', username);
   formData.append('password', password);
   
-  const response = await api.post('/login', formData, {
+  const response = await publicClient.post('/api/admin/login', formData, {
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded'
     }
@@ -25,13 +15,10 @@ export const adminLogin = async (username, password) => {
   return response.data;
 };
 
-export const adminRegister = async (data) => {
-  const response = await api.post('/register', data);
-  return response.data;
-};
+export const updateProfile = async data => (await api.put('/me', data)).data;
 
-export const getAdminMe = async () => {
-  const response = await api.get('/me');
+export const getAdminMe = async (scope) => {
+  const response = await api.get('/me', {scope});
   return response.data;
 };
 
@@ -70,8 +57,8 @@ export const deleteBooking = async (id) => {
   return response.data;
 };
 
-export const getStats = async () => {
-  const response = await api.get('/stats');
+export const getStats = async (day) => {
+  const response = await api.get('/stats', { params: { day: day || undefined } });
   return response.data;
 };
 
@@ -92,70 +79,52 @@ export const changePassword = async (data) => {
 };
 
 export const getStalls = async () => {
-  const response = await axios.get('/api/stalls/');
+  const response = await stalls.get('/');
   return response.data?.stalls || [];
 };
 
 export const createStall = async (data) => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.post('/api/stalls/', data, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+  const response = await stalls.post('/', data);
   return response.data;
 };
 
 export const updateStall = async (id, data) => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.put(`/api/stalls/${id}`, data, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+  const response = await stalls.put(`/${id}`, data);
   return response.data;
 };
 
 export const getSetupStatus = async () => {
-  const response = await axios.get('/api/setup/status');
+  const response = await publicClient.get('/api/setup/status');
   return response.data;
 };
 
-export const initFirstTimeSetup = async (data) => {
-  const response = await axios.post('/api/setup/init', data);
+export const initFirstTimeSetup = async (data, key) => {
+  const response = await publicClient.post('/api/setup/init', data, { headers: { 'X-Setup-Key': key } });
   return response.data;
 };
 
 export const getActiveOwners = async () => {
-  const response = await axios.get('/api/admin/active-owners');
+  const response = await api.get('/active-owners');
   return Array.isArray(response.data) ? response.data : [];
 };
 
-export const getAIInsights = async () => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.get('/api/admin/ai/insights', {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+export const getAIInsights = async (language = 'mr') => {
+  const response = await api.get('/ai/insights', { params: { language } });
   return response.data;
 };
 
-export const askAIQuery = async (query) => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.post('/api/admin/ai/query', { query }, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+export const askAIQuery = async (query, language = 'mr') => {
+  const response = await api.post('/ai/query', { query, language });
   return response.data;
 };
 
 export const getAIStatus = async () => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.get('/api/admin/ai/status', {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+  const response = await api.get('/ai/status');
   return response.data;
 };
 
 export const saveAIApiKey = async (apiKey) => {
-  const token = localStorage.getItem('ganpati_admin_token');
-  const response = await axios.post('/api/admin/ai/api-key', { apiKey }, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
+  const response = await api.post('/ai/api-key', { apiKey });
   return response.data;
 };
 

@@ -3,14 +3,36 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.config import settings
-from app.database import engine, Base, SessionLocal
-from app.models import booking, admin, stall
+from app.database import engine
+from app.upgrade import upgrade, version, MIGRATIONS
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from fastapi.responses import JSONResponse
+from app.services import backup
+from contextlib import asynccontextmanager
+from threading import Event, Thread
 from app.routers import bookings, admin as admin_router, stalls, setup
-from app.services.admin_service import ensure_default_admin, ensure_default_stall
+from app.routers import files, operations, dashboard
+from pathlib import Path
 import os
 import sys
 
-app = FastAPI(title=settings.APP_TITLE, version="1.0.0")
+@asynccontextmanager
+async def lifespan(app):
+    stop = Event()
+    if settings.AUTO_BACKUP:
+        thread = Thread(target=backup.worker, args=(stop,), daemon=True, name="daily-backup")
+        thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        if settings.AUTO_BACKUP:
+            thread.join(timeout=5)
+
+
+app = FastAPI(title=settings.APP_TITLE, version="1.0.0", lifespan=lifespan,
+              openapi_url=None if settings.PRODUCTION else "/openapi.json")
 
 # CORS
 app.add_middleware(
@@ -22,21 +44,40 @@ app.add_middleware(
 )
 
 # Create DB tables
-Base.metadata.create_all(bind=engine)
+upgrade(engine)
 
-@app.on_event("startup")
-def startup_event():
-    db = SessionLocal()
+@app.exception_handler(IntegrityError)
+async def database_conflict(request, exc):
+    code = getattr(exc.orig, "pgcode", None)
+    sqlite_code = getattr(exc.orig, "sqlite_errorname", None)
+    if code == "23505" or sqlite_code in {"SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY"}:
+        return JSONResponse(status_code=409, content={"detail": "Record already exists. Refresh before retrying."})
+    raise exc
+
+
+@app.get("/api/health/live", include_in_schema=False)
+def live():
+    return {"status": "ok"}
+
+
+@app.get("/api/health/ready", include_in_schema=False)
+def ready():
     try:
-        ensure_default_stall(db)
-        ensure_default_admin(db)
-    finally:
-        db.close()
+        with engine.connect() as conn:
+            if version(conn) != len(MIGRATIONS):
+                raise RuntimeError("Schema pending")
+            conn.execute(text("SELECT statue_key FROM bookings LIMIT 1"))
+        for directory in (settings.PHOTOS_DIR, settings.PDFS_DIR):
+            if not Path(directory).is_dir() or not os.access(directory, os.W_OK):
+                raise RuntimeError("Storage unavailable")
+    except (SQLAlchemyError, RuntimeError, OSError):
+        raise HTTPException(503, "Service not ready")
+    return {"status": "ready", "schema": len(MIGRATIONS)}
 
-# Static files for uploads
-os.makedirs(settings.PHOTOS_DIR, exist_ok=True)
-os.makedirs(settings.PDFS_DIR, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+
+app.include_router(dashboard.router)
+app.include_router(files.router)
+app.include_router(operations.router)
 
 # Include Routers
 app.include_router(bookings.router)
@@ -58,8 +99,11 @@ if os.path.exists(frontend_dist):
         # Prevent API routes from falling through to HTML index
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="API endpoint not found")
-        file_path = os.path.join(frontend_dist, full_path)
-        if full_path and os.path.exists(file_path) and os.path.isfile(file_path):
+        root = Path(frontend_dist).resolve()
+        file_path = (root / full_path).resolve()
+        if not file_path.is_relative_to(root) or full_path.startswith("uploads/"):
+            raise HTTPException(404, "File not found")
+        if full_path and file_path.is_file():
             return FileResponse(file_path)
         return FileResponse(os.path.join(frontend_dist, "index.html"))
 else:

@@ -21,6 +21,10 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        assertEquals("com.sadichha.ganpatibooking", appContext.getPackageName());
+        try (java.io.InputStream page = appContext.getAssets().open("public/index.html")) {
+            assertTrue(page.read() != -1);
+        }
+        assertFalse(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted());
     }
 }

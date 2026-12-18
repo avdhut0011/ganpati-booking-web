@@ -1,3 +1,4 @@
+import { useLanguage, LanguageToggle } from "../i18n/LanguageContext";
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import NewBookingForm from '../components/booking/NewBookingForm';
@@ -6,22 +7,24 @@ import CancelTab from '../components/booking/CancelTab';
 import AllBookingsTab from '../components/booking/AllBookingsTab';
 import { getAllBookings } from '../api/bookingApi';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
+import './counter.css';
 import { useAuth } from '../context/AuthContext';
 
 const BookingApp = () => {
-  const { token, adminUser, activeStall, ownersList, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState(1);
+  const { tr } = useLanguage();
+  const { adminUser, activeStall, ownersList, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState(() => ({payment:2,cancel:3,search:4}[window.location.hash.slice(1)] || 1));
   const [stats, setStats] = useState({ active: 0, paid: 0, pending: 0 });
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const isSuperadmin = adminUser?.role === 'superadmin' || adminUser?.username === 'admin';
+  const isSuperadmin = adminUser?.role === 'superadmin';
   const loggedInDisplayName = adminUser?.display_name || adminUser?.displayName || adminUser?.username || '';
   const activeOwner = isSuperadmin ? (ownersList[0] || '') : loggedInDisplayName;
 
   const fetchBookings = useCallback(async () => {
     try {
-      setLoading(true);
+
       const data = await getAllBookings();
       const list = Array.isArray(data) ? data : [];
       setBookings(list);
@@ -46,141 +49,100 @@ const BookingApp = () => {
   }, [fetchBookings]);
 
   return (
-    <div className="app-container">
+    <div className="app-container counter-page">
       {/* TOP NAVIGATION BAR */}
       <header className="top-bar">
         <div className="top-bar-festive">
           <i className="fa-solid fa-om" style={{ color: 'var(--primary)', fontSize: '18px' }}></i>
-          <span>॥ श्री गणेशाय नमः ॥</span>
+          <span>{tr("॥ श्री गणेशाय नमः ॥")}</span>
         </div>
         <div className="top-bar-actions">
+          <LanguageToggle/>
           <div className="user-badge-pill">
             <i className="fa-solid fa-user-circle" style={{ color: 'var(--primary)' }}></i>
-            <span>{loggedInDisplayName || 'व्यवस्थापक'}</span>
+            <span>{loggedInDisplayName || tr('व्यवस्थापक')}</span>
           </div>
           <Link to="/admin/dashboard" className="nav-link-btn primary">
             <i className="fa-solid fa-chart-pie"></i>
-            <span>डॅशबोर्ड (Dashboard)</span>
+            <span>{tr("मुख्यपृष्ठ")}</span>
           </Link>
           <button 
             type="button" 
             onClick={logout} 
             className="nav-link-btn"
             style={{ color: 'var(--danger)', borderColor: 'rgba(225, 29, 72, 0.2)' }}
-            title="लॉगआउट"
+            title={tr("लॉगआउट")}
           >
             <i className="fa-solid fa-arrow-right-from-bracket"></i>
-            <span>बाहेर पडा</span>
+            <span>{tr("बाहेर पडा")}</span>
           </button>
         </div>
       </header>
 
-      {/* HERO BRAND HEADER */}
-      <div className="hero-header">
-        <div className="hero-content">
-          <div className="hero-stall-badge">
-            <i className="fa-solid fa-certificate"></i>
-            <span>{activeStall?.stallNumber || 'स्टॉल क्र.१०'} • अधिकृत बुकिंग</span>
-          </div>
-          <h1 className="hero-title">
-            {activeStall?.stallName || 'सदिच्छा कला केंद्र'}
-          </h1>
-          <p className="hero-subtitle">
-            गणपती बाप्पा मूर्ती बुकिंग व व्यवस्थापन प्रणाली
-          </p>
-          <div className="hero-location-pill">
-            <i className="fa-solid fa-location-dot" style={{ color: 'var(--accent-gold)' }}></i>
-            <span>{activeStall?.locationAddress || 'उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक'}</span>
-            {activeStall?.contactPhone && (
-              <span style={{ marginLeft: '6px', opacity: 0.9 }}>• 📞 {activeStall.contactPhone}</span>
-            )}
-          </div>
+      <header className="counter-heading">
+        <div>
+          <h1>{activeStall?.stallName || tr('गणपती बुकिंग')}</h1>
+          <p>{activeStall?.stallNumber}{tr(" · हंगाम ")}{adminUser?.season}</p>
         </div>
-      </div>
-
-      {/* STATS / KPI CARDS */}
-      <div className="grid-3" style={{ marginBottom: '24px' }}>
-        <div className="stat-card">
-          <div className="stat-icon-wrap stat-icon-primary">
-            <i className="fa-solid fa-om"></i>
-          </div>
-          <div className="stat-content">
-            <h4>एकूण बुकिंग्ज</h4>
-            <div className="stat-value">{stats.active}</div>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon-wrap stat-icon-success">
-            <i className="fa-solid fa-circle-check"></i>
-          </div>
-          <div className="stat-content">
-            <h4>पूर्ण जमा (PAID)</h4>
-            <div className="stat-value" style={{ color: 'var(--success)' }}>{stats.paid}</div>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon-wrap stat-icon-warning">
-            <i className="fa-solid fa-clock-rotate-left"></i>
-          </div>
-          <div className="stat-content">
-            <h4>शिल्लक बाकी येणे</h4>
-            <div className="stat-value" style={{ color: 'var(--primary)' }}>₹ {stats.pending.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-      </div>
+        <span className="counter-label">{tr("बुकिंग काउंटर")}</span>
+      </header>
 
       {/* SEGMENTED NAVIGATION TABS */}
-      <nav className="tabs-container">
+      <nav className="tabs-container" aria-label={tr("बुकिंगचे काम")}>
         <button 
           type="button"
           className={`tab-btn ${activeTab === 1 ? 'active' : ''}`} 
+          aria-pressed={activeTab === 1}
           onClick={() => setActiveTab(1)}
         >
           <i className="fa-solid fa-calendar-plus"></i>
-          <span>नवीन बुकिंग</span>
+          <span>{tr("नवीन बुकिंग")}</span>
         </button>
         <button 
           type="button"
           className={`tab-btn ${activeTab === 2 ? 'active' : ''}`} 
+          aria-pressed={activeTab === 2}
           onClick={() => setActiveTab(2)}
         >
           <i className="fa-solid fa-hand-holding-dollar"></i>
-          <span>बाकी जमा</span>
+          <span>{tr("बाकी जमा")}</span>
         </button>
         <button 
           type="button"
           className={`tab-btn ${activeTab === 3 ? 'active' : ''}`} 
+          aria-pressed={activeTab === 3}
           onClick={() => setActiveTab(3)}
         >
           <i className="fa-solid fa-rectangle-xmark"></i>
-          <span>बुकिंग रद्द</span>
+          <span>{tr(adminUser?.role === 'owner' ? 'रद्द विनंती' : 'बुकिंग रद्द / परतावा')}</span>
         </button>
         <button 
           type="button"
           className={`tab-btn ${activeTab === 4 ? 'active' : ''}`} 
+          aria-pressed={activeTab === 4}
           onClick={() => setActiveTab(4)}
         >
           <i className="fa-solid fa-table-list"></i>
-          <span>सर्व बुकिंग & विश्लेषण</span>
-          <span className="tab-badge">{bookings.length}</span>
+          <span>{tr("बुकिंग शोधा")}</span>
         </button>
       </nav>
 
       {/* TAB CONTENT */}
       {loading ? (
         <div style={{ padding: '60px 20px', textAlign: 'center' }}>
-          <LoadingSpinner text="माहिती लोड होत आहे..." />
+          <LoadingSpinner text={tr("माहिती लोड होत आहे...")} />
         </div>
       ) : (
         <main>
-          {activeTab === 1 && (
+          {activeTab === 1 && adminUser?.season !== adminUser?.activeYear && (
+            <div className="card">{tr("हा जुना हंगाम आहे. नवीन बुकिंगसाठी डॅशबोर्डवर सक्रिय हंगाम निवडा.")}</div>
+          )}
+          {activeTab === 1 && adminUser?.season === adminUser?.activeYear && (
             <NewBookingForm 
               onRefresh={fetchBookings} 
               bookings={bookings} 
               activeOwner={activeOwner} 
-              ownersList={ownersList} 
+              ownersList={isSuperadmin ? ownersList : [activeOwner]}
               activeStall={activeStall} 
             />
           )}
@@ -188,7 +150,7 @@ const BookingApp = () => {
             <MarkPaidTab 
               onRefresh={fetchBookings} 
               activeOwner={activeOwner} 
-              ownersList={ownersList} 
+              ownersList={isSuperadmin ? ownersList : [activeOwner]}
               activeStall={activeStall} 
             />
           )}
@@ -196,16 +158,23 @@ const BookingApp = () => {
             <CancelTab 
               onRefresh={fetchBookings} 
               activeOwner={activeOwner} 
-              ownersList={ownersList} 
+              ownersList={isSuperadmin ? ownersList : [activeOwner]}
             />
           )}
           {activeTab === 4 && (
+            <>
+            <div className="counter-summary">
+              <span>{tr("एकूण बुकिंग ")}<b>{stats.active}</b></span>
+              <span>{tr("पूर्ण जमा ")}<b>{stats.paid}</b></span>
+              <span>{tr("बाकी ")}<b>₹ {stats.pending.toLocaleString('en-IN')}</b></span>
+            </div>
             <AllBookingsTab 
               bookings={bookings} 
               onRefresh={fetchBookings} 
               ownersList={ownersList} 
               activeStall={activeStall} 
             />
+            </>
           )}
         </main>
       )}

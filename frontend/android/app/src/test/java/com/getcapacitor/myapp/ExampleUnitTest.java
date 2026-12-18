@@ -1,18 +1,17 @@
 package com.getcapacitor.myapp;
 
-import static org.junit.Assert.*;
-
+import static org.junit.Assert.assertTrue;
+import java.io.File;
+import java.nio.file.Files;
 import org.junit.Test;
 
-/**
- * Example local unit test, which will execute on the development machine (host).
- *
- * @see <a href="http://d.android.com/tools/testing">Testing documentation</a>
- */
 public class ExampleUnitTest {
-
     @Test
-    public void addition_isCorrect() throws Exception {
-        assertEquals(4, 2 + 2);
+    public void packagedApplicationUsesHttpsAndLocalAssets() throws Exception {
+        File assets = new File("src/main/assets");
+        String config = Files.readString(new File(assets, "capacitor.config.json").toPath());
+        assertTrue(config.contains("com.sadichha.ganpatibooking"));
+        assertTrue(config.contains("https"));
+        assertTrue(new File(assets, "public/index.html").isFile());
     }
 }

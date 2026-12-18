@@ -1,373 +1,121 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useLanguage } from "../../i18n/LanguageContext";
+import React, { useEffect, useState } from 'react';
 import { getOwners, createOwner, updateOwner } from '../../api/adminApi';
-import LoadingSpinner from '../shared/LoadingSpinner';
-import Alert from '../shared/Alert';
 import { useAuth } from '../../context/AuthContext';
+import './team.css';
+import RecordTable, { StatusBadge } from '../shared/RecordTable';
+import RecordDialog from '../shared/RecordDialog';
 
-const OwnerManager = () => {
-  const { refreshOwnersList } = useAuth();
-  const [owners, setOwners] = useState([]);
+const empty = { displayName:'', username:'', role:'owner', isActive:true, password:'' };
+const roleLabel = { owner:'कर्मचारी (Staff)', stall_admin:'स्टॉल ॲडमिन' };
+
+export default function OwnerManager({ stalls = [] }) {
+  const { tr, t } = useLanguage();
+  const { activeStall, adminUser, refreshOwnersList } = useAuth();
+  const platform = adminUser.role === 'superadmin';
+  const [members, setMembers] = useState([]);
+  const [draft, setDraft] = useState(null);
+  const [query, setQuery] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [formData, setFormData] = useState({ username: '', password: '', displayName: '', role: 'owner' });
-  const [editingOwner, setEditingOwner] = useState(null);
-  const [editFormData, setEditFormData] = useState({ displayName: '', role: 'owner', isActive: true, password: '' });
-  const [message, setMessage] = useState(null);
 
-  const fetchOwners = useCallback(async () => {
-    setLoading(true);
+  async function load() {
     try {
-      const data = await getOwners();
-      setOwners(Array.isArray(data) ? data : []);
-    } catch (e) {
-      console.error("Fetch owners error:", e);
-      setMessage({ type: 'error', text: 'मालक यादी लोड करताना त्रुटी आली.' });
-    } finally {
-      setLoading(false);
+      const users = await getOwners();
+      setMembers(users);
+      const member = new URLSearchParams(window.location.search).get('member');
+      if (member && !members.length) {
+        const match = users.find(u => u.id === Number(member));
+        if (match) edit(match);
+      }
     }
-  }, []);
+    catch { setMessage('टीम माहिती उपलब्ध नाही.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    fetchOwners();
-  }, [fetchOwners]);
-
-  const handleAddSubmit = async (e) => {
+  function edit(user) {
+    setMessage('');
+    setDraft({ ...user, password:'' });
+  }
+  const moving = Boolean(draft?.id && draft.stallId !== activeStall.id);
+  async function save(e) {
     e.preventDefault();
-    setMessage(null);
+    if (busy) return;
+    if (moving && !window.confirm(tr(`${draft.displayName} यांचे खाते दुसऱ्या स्टॉलवर हलवायचे का? पूर्वीचे व्यवहार मूळ स्टॉलवरच राहतील.`))) return;
+    setBusy(true);
     try {
-      const res = await createOwner({
-        username: formData.username,
-        password: formData.password,
-        displayName: formData.displayName,
-        display_name: formData.displayName,
-        role: formData.role
-      });
-      if (res) {
-        setMessage({ type: 'success', text: `नवीन मालक '${formData.displayName || formData.username}' यशस्वीरित्या तयार केला!` });
-        setShowAddForm(false);
-        setFormData({ username: '', password: '', displayName: '', role: 'owner' });
-        await fetchOwners();
-        if (typeof refreshOwnersList === 'function') {
-          await refreshOwnersList();
-        }
+      const changes = { displayName:draft.displayName.trim(), role:draft.role };
+      if (draft.password) changes.password = draft.password;
+      if (moving) changes.stallId = draft.stallId;
+      if (draft.id) {
+        await updateOwner(draft.id, { ...changes, isActive:draft.isActive });
+      } else {
+        await createOwner({ ...changes, username:draft.username.trim() });
       }
-    } catch (e) {
-      setMessage({ type: 'error', text: e.response?.data?.detail || 'मालक खाते तयार करताना त्रुटी आली.' });
-    }
-  };
+      setMessage('खाते जतन झाले.');
+      setDraft(null);
+      setQuery('');
+      await Promise.all([load(), refreshOwnersList()]);
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      setMessage(typeof detail === 'string' ? detail : 'नाव, युझरनेम व पासवर्ड तपासा.');
+    } finally { setBusy(false); }
+  }
 
-  const startEdit = (owner) => {
-    setEditingOwner(owner);
-    setEditFormData({
-      displayName: owner.displayName || owner.display_name || '',
-      role: owner.role || 'owner',
-      isActive: owner.isActive ?? owner.is_active ?? true,
-      password: ''
-    });
-  };
-
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
-    if (!editingOwner) return;
-    setMessage(null);
-    try {
-      const payload = {
-        displayName: editFormData.displayName,
-        display_name: editFormData.displayName,
-        role: editFormData.role,
-        isActive: editFormData.isActive,
-        is_active: editFormData.isActive
-      };
-      if (editFormData.password) {
-        payload.password = editFormData.password;
-      }
-      const res = await updateOwner(editingOwner.id, payload);
-      if (res) {
-        setMessage({ type: 'success', text: `मालक '${editFormData.displayName}' ची माहिती यशस्वीरित्या अपडेट झाली!` });
-        setEditingOwner(null);
-        await fetchOwners();
-        if (typeof refreshOwnersList === 'function') {
-          await refreshOwnersList();
-        }
-      }
-    } catch (e) {
-      console.error("Update owner error:", e);
-      setMessage({ type: 'error', text: e.response?.data?.detail || 'माहिती अपडेट करताना त्रुटी आली.' });
-    }
-  };
-
-  const handleToggleStatus = async (owner) => {
-    setMessage(null);
-    const currentActive = owner.isActive ?? owner.is_active ?? true;
-    const newStatus = !currentActive;
-    try {
-      const res = await updateOwner(owner.id, {
-        isActive: newStatus,
-        is_active: newStatus
-      });
-      if (res) {
-        setMessage({ 
-          type: 'success', 
-          text: `मालक '${owner.displayName || owner.display_name}' खाते ${newStatus ? 'सक्रिय (Active)' : 'निष्क्रीय (Inactive)'} केले!` 
-        });
-        await fetchOwners();
-        if (typeof refreshOwnersList === 'function') {
-          await refreshOwnersList();
-        }
-      }
-    } catch (e) {
-      console.error("Toggle owner status error:", e);
-      setMessage({ type: 'error', text: 'स्टेटस बदलताना सर्व्हर त्रुटी आली.' });
-    }
-  };
-
-  return (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '2px solid var(--border)', paddingBottom: '12px' }}>
-        <h3 style={{ color: 'var(--secondary)', margin: 0 }}>
-          <i className="fa-solid fa-users-gear"></i> मालक व्यवस्थापन (Owner & Admin User Management)
-        </h3>
-        <button className="btn btn-primary" onClick={() => { setShowAddForm(!showAddForm); setEditingOwner(null); }}>
-          {showAddForm ? <><i className="fa-solid fa-xmark"></i> फॉर्म बंद करा</> : <><i className="fa-solid fa-user-plus"></i> नवीन मालक जोडा</>}
-        </button>
+  const admins = members.filter(m => m.role === 'stall_admin' && m.isActive);
+  const last = admins.length === 1 && admins[0].id === draft?.id;
+  const visible = members.filter(m => (m.displayName + ' ' + m.username).toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="team-page">
+    <div className="card team-bar">
+      <div><h3>{activeStall.stallName} · {activeStall.stallCode}</h3>
+        <small>{admins.length}{tr(" सक्रिय ॲडमिन · ")}{members.filter(m => m.isActive && m.role === 'owner').length}{tr(" सक्रिय कर्मचारी")}</small>
       </div>
-
-      {message && <Alert type={message.type} message={message.text} onClose={() => setMessage(null)} />}
-
-      {/* EDIT OWNER MODAL */}
-      {editingOwner && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.6)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: '15px'
-        }}>
-          <div style={{ background: '#fff', borderRadius: '16px', padding: '24px', maxWidth: '500px', width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.3)', border: '2.5px solid var(--primary)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-              <h3 style={{ color: 'var(--primary)', margin: 0 }}>
-                ✏️ मालक माहिती एडिट करा (#{editingOwner.id})
-              </h3>
-              <button 
-                type="button" 
-                onClick={() => setEditingOwner(null)}
-                style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#7f8c8d' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleEditSubmit}>
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label style={{ fontWeight: 'bold' }}>युझरनेम (Username - Read Only)</label>
-                <input 
-                  type="text" 
-                  className="form-control" 
-                  value={editingOwner.username} 
-                  disabled 
-                  style={{ background: '#f5f5f5', cursor: 'not-allowed' }}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label style={{ fontWeight: 'bold' }}>मालकाचे नाव (Display Name) *</label>
-                <input 
-                  type="text" 
-                  className="form-control" 
-                  required 
-                  value={editFormData.displayName} 
-                  onChange={e => setEditFormData({...editFormData, displayName: e.target.value})} 
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label style={{ fontWeight: 'bold' }}>भूमिका (Role) *</label>
-                <select 
-                  className="form-control" 
-                  value={editFormData.role} 
-                  onChange={e => setEditFormData({...editFormData, role: e.target.value})}
-                >
-                  <option value="owner">मालक (Owner)</option>
-                  <option value="superadmin">सुपर अॅडमिन (Super Admin)</option>
-                </select>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label style={{ fontWeight: 'bold' }}>नवीन पासवर्ड (बदलायचा असल्यास टाका)</label>
-                <input 
-                  type="password" 
-                  className="form-control" 
-                  placeholder="नवीन पासवर्ड (पर्यायी)" 
-                  value={editFormData.password} 
-                  onChange={e => setEditFormData({...editFormData, password: e.target.value})} 
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '20px' }}>
-                <label style={{ fontWeight: 'bold' }}>खाते स्थिती (Account Status)</label>
-                <div style={{ display: 'flex', gap: '20px', marginTop: '6px' }}>
-                  <label style={{ cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input 
-                      type="radio" 
-                      name="editStatus" 
-                      checked={editFormData.isActive === true} 
-                      onChange={() => setEditFormData({...editFormData, isActive: true})} 
-                    /> 🟢 सक्रिय (Active)
-                  </label>
-                  <label style={{ cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input 
-                      type="radio" 
-                      name="editStatus" 
-                      checked={editFormData.isActive === false} 
-                      onChange={() => setEditFormData({...editFormData, isActive: false})} 
-                    /> 🔴 निष्क्रीय (Inactive)
-                  </label>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button 
-                  type="button" 
-                  className="btn" 
-                  onClick={() => setEditingOwner(null)}
-                  style={{ background: '#7f8c8d', color: '#fff', padding: '10px 18px' }}
-                >
-                  रद्द करा (Cancel)
-                </button>
-                <button 
-                  type="submit" 
-                  className="btn btn-primary" 
-                  style={{ padding: '10px 20px', fontWeight: 'bold' }}
-                >
-                  <i className="fa-solid fa-floppy-disk"></i> सेव्ह करा (Save Changes)
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showAddForm && (
-        <form onSubmit={handleAddSubmit} style={{ marginBottom: '20px', padding: '20px', background: '#fffdf9', border: '2px solid var(--primary)', borderRadius: '12px' }}>
-          <h4 style={{ color: 'var(--primary)', marginBottom: '15px' }}>➕ नवीन मालक / अॅडमिन खाते जोडा</h4>
-          
-          <div className="grid-2">
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>नाव (Display Name in Marathi) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. शिव किंवा राहुल" 
-                required 
-                value={formData.displayName} 
-                onChange={e => setFormData({...formData, displayName: e.target.value})} 
-              />
-            </div>
-            
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>लॉगिन युझरनेम (Username) *</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="उदा. shiv123" 
-                required 
-                value={formData.username} 
-                onChange={e => setFormData({...formData, username: e.target.value})} 
-              />
-            </div>
-
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>लॉगिन पासवर्ड (Password) *</label>
-              <input 
-                type="password" 
-                className="form-control" 
-                placeholder="पासवर्ड टाका" 
-                required 
-                value={formData.password} 
-                onChange={e => setFormData({...formData, password: e.target.value})} 
-              />
-            </div>
-
-            <div className="form-group">
-              <label style={{ fontWeight: 'bold' }}>भूमिका (Role) *</label>
-              <select className="form-control" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})}>
-                <option value="owner">मालक (Owner)</option>
-                <option value="superadmin">सुपर अॅडमिन (Super Admin)</option>
-              </select>
-            </div>
-          </div>
-
-          <button type="submit" className="btn btn-success" style={{ marginTop: '10px', padding: '10px 20px', fontWeight: 'bold' }}>
-            <i className="fa-solid fa-check"></i> खाते तयार करा (Create User)
-          </button>
-        </form>
-      )}
-
-      {loading ? (
-        <LoadingSpinner text="मालक यादी लोड करत आहे..." />
-      ) : (
-        <div className="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>आयडी (ID)</th>
-                <th>मालकाचे नाव (Display Name)</th>
-                <th>युझरनेम (Username)</th>
-                <th>भूमिका (Role)</th>
-                <th>खाते स्थिती (Status)</th>
-                <th>कृती (Actions)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {owners.map(o => {
-                const name = o.displayName || o.display_name || o.username;
-                const active = o.isActive ?? o.is_active ?? true;
-                return (
-                  <tr key={o.id}>
-                    <td><strong>#{o.id}</strong></td>
-                    <td><strong style={{ color: 'var(--secondary)' }}><i className="fa-solid fa-user-check"></i> {name}</strong></td>
-                    <td><code>{o.username}</code></td>
-                    <td>
-                      <span className={`badge ${o.role === 'superadmin' ? 'badge-paid' : 'badge-booked'}`}>
-                        {o.role}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${active ? 'badge-paid' : 'badge-cancelled'}`}>
-                        {active ? '🟢 Active (सक्रिय)' : '🔴 Inactive (निष्क्रीय)'}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button 
-                          className="btn btn-primary" 
-                          onClick={() => startEdit(o)} 
-                          style={{ padding: '6px 12px', fontSize: '13px', fontWeight: 'bold' }}
-                        >
-                          <i className="fa-solid fa-pen-to-square"></i> एडिट (Edit)
-                        </button>
-                        <button 
-                          className={`btn ${active ? 'btn-danger' : 'btn-success'}`} 
-                          onClick={() => handleToggleStatus(o)} 
-                          style={{ padding: '6px 12px', fontSize: '13px', fontWeight: 'bold' }}
-                        >
-                          {active ? (
-                            <><i className="fa-solid fa-user-xmark"></i> निष्क्रीय करा</>
-                          ) : (
-                            <><i className="fa-solid fa-user-check"></i> सक्रिय करा</>
-                          )}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <input className="form-control" aria-label={tr("टीम शोधा")} placeholder={tr("नाव किंवा युझरनेम")} value={query} onChange={e => setQuery(e.target.value)} />
+      <button className="btn btn-primary" disabled={busy} onClick={() => edit(empty)}>{tr("+ खाते जोडा")}</button>
     </div>
-  );
-};
-
-export default OwnerManager;
-
+    {platform && !loading && !admins.length && <div className="team-warning">{tr("या स्टॉलवर ॲडमिन नाही. विद्यमान कर्मचाऱ्याची भूमिका बदला किंवा")}{' '}<button className="btn btn-outline" disabled={busy} onClick={() => edit({...empty, role:'stall_admin'})}>{tr("स्टॉल ॲडमिन जोडा")}</button>
+    </div>}
+    {message && !draft && <div role="status" className="team-warning">{tr(message)}</div>}
+    {draft && <RecordDialog title={draft.id?t('खाते संपादन','Edit account'):t('नवीन खाते','New account')}
+      subtitle={activeStall.stallName} onClose={()=>{if(!busy)setDraft(null);}}
+      footer={<><button type="button" className="btn btn-outline" disabled={busy} onClick={()=>setDraft(null)}>{t('रद्द करा','Cancel')}</button>
+        <button type="submit" form="account-form" className="btn btn-primary" disabled={busy}>{t('जतन करा','Save')}</button></>}>
+      {message && <p role="status" className="team-warning">{tr(message)}</p>}
+      <form id="account-form" onSubmit={save}>
+      <div className="team-fields">
+        <label>{tr("पूर्ण नाव")}<input className="form-control" required value={draft.displayName} onChange={e => setDraft({...draft,displayName:e.target.value})}/></label>
+        <label>{tr("युझरनेम")}<input className="form-control" disabled={!!draft.id} required autoComplete="off" value={draft.username} onChange={e => setDraft({...draft,username:e.target.value})}/></label>
+        <label>{tr("भूमिका")}<select className="form-control" disabled={!platform || last || moving} value={draft.role} onChange={e => setDraft({...draft,role:e.target.value})}>
+          <option value="owner">{roleLabel.owner}</option>
+          {platform && <option value="stall_admin">{roleLabel.stall_admin}</option>}
+        </select></label>
+        {platform && draft.id && draft.role === 'owner' && members.find(m => m.id === draft.id)?.role === 'owner' &&
+          <label>{tr("स्टॉल बदला")}<select className="form-control" value={draft.stallId}
+            onChange={e => setDraft({...draft, stallId:Number(e.target.value)})}>
+            {stalls.filter(s => s.isActive || s.id === activeStall.id).map(s =>
+              <option key={s.id} value={s.id}>{s.stallName} · {s.stallCode}</option>)}
+          </select></label>}
+        <label>{tr(draft.id && !moving ? 'नवीन पासवर्ड (ऐच्छिक)' : 'पासवर्ड · किमान १० अक्षरे')}
+          <input type="password" className="form-control" autoComplete="new-password" required={!draft.id || moving} minLength={10} value={draft.password} onChange={e => setDraft({...draft,password:e.target.value})}/>
+        </label>
+      </div>
+      {draft.id && <p><label><input type="checkbox" checked={draft.isActive} disabled={last} onChange={e => setDraft({...draft,isActive:e.target.checked})}/>{tr(" खाते सक्रिय")}</label></p>}
+      {moving && <p className="team-warning">{tr("बदलीसाठी नवीन पासवर्ड द्या. मागील बुकिंग व व्यवहार मूळ स्टॉलवर राहतील.")}</p>}
+      {last && <p className="team-warning">{tr("ही भूमिका बदलण्यापूर्वी दुसरा सक्रिय स्टॉल ॲडमिन नेमा.")}</p>}
+      </form>
+    </RecordDialog>}
+    <RecordTable caption={t('टीम नोंदवही','Team directory')} rows={visible} rowKey={row=>row.id} key={query}
+      empty={loading?t('लोड होत आहे…','Loading…'):t('खाते सापडले नाही.','No accounts found.')}
+      columns={[
+        {key:'displayName',label:t('पूर्ण नाव','Full name'),className:'record-wrap',sortValue:row=>row.displayName},
+        {key:'username',label:t('युझरनेम','Username'),sortValue:row=>row.username},
+        {key:'role',label:t('भूमिका','Role'),render:row=>tr(roleLabel[row.role])},
+        {key:'status',label:t('स्थिती','Status'),render:row=><StatusBadge status={row.isActive?'ACTIVE':'DISABLED'}/>},
+        {key:'actions',label:t('कृती','Actions'),render:row=>platform || row.role==='owner'?
+          <button disabled={busy} className="btn btn-outline btn-sm" onClick={()=>edit(row)}>{t('संपादन','Edit')}</button>:
+          <small>{row.id===adminUser.id?t('तुमचे खाते','Your account'):t('स्टॉल ॲडमिन','Stall admin')}</small>}
+      ]}/>
+  </div>;
+}

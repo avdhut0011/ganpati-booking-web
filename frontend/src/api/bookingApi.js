@@ -1,8 +1,5 @@
-import axios from 'axios';
-
-const api = axios.create({
-  baseURL: '/api/bookings',
-});
+import { authenticatedClient } from './client';
+const api = authenticatedClient('/api/bookings');
 
 export const createBooking = async (data) => {
   // Map fields to Pydantic CreateBookingRequest schema
@@ -42,3 +39,15 @@ export const cancelBooking = async (bookingId, payload) => {
   const response = await api.patch(`/${bookingId}/cancel`, payload);
   return response.data;
 };
+
+export const refundBooking = async (bookingId, data) =>
+  (await api.post(`/${bookingId}/refund`, data)).data;
+
+export const requestId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+
+export function financialError(error) {
+  const detail = error.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  return detail ? 'रक्कम आणि इतर तपशील तपासा.' : 'उत्तर मिळाले नाही. पुन्हा नोंद करण्यापूर्वी व्यवहार तपासा.';
+}

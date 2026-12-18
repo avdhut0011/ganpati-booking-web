@@ -1,0 +1,715 @@
+लोड होत आहे...|Loading...
+लोड होत आहे…|Loading…
+माहिती लोड होत आहे...|Loading information...
+डेटा लोड करताना त्रुटी आली.|Could not load data.
+डेटा उपलब्ध नाही|No data available
+कोणताही डेटा उपलब्ध नाही.|No data available.
+माहिती उपलब्ध नाही|Information unavailable
+माहिती लोड करता आली नाही.|Could not load information.
+माहिती मिळाली नाही.|No information received.
+माहिती सापडली नाही.|Information not found.
+शोधताना सर्व्हर त्रुटी आली.|Server error while searching.
+सर्व्हर त्रुटी निर्माण झाली.|A server error occurred.
+त्रुटी आली.|An error occurred.
+जतन करा|Save
+रद्द करा|Cancel
+बंद|Disabled
+सक्रिय|Active
+संपादन|Edit
+बदल करा|Edit
+नोंद करा|Record
+शोधा|Search
+रिफ्रेश|Refresh
+रिफ्रेश करा|Refresh
+रीसेट|Reset
+निवडा|Select
+होय, नक्की|Yes, confirm
+कृती (Actions)|Actions
+कृती (Action)|Action
+स्थिती|Status
+स्थिती (Status)|Status
+स्थिती:|Status:
+सर्व स्थिती|All statuses
+दिनांक|Date
+नोंदणी दिनांक:|Booking date:
+क्र.|No.
+आयडी|ID
+ग्राहक|Customer
+ग्राहकाचे नाव|Customer name
+ग्राहकाचे नाव:|Customer name:
+ग्राहक माहिती|Customer details
+ग्राहकाची माहिती|Customer information
+मोबाईल नंबर|Mobile number
+मोबाईल क्रमांक|Mobile number
+मोबाईल:|Mobile:
+मूर्ती|Idol
+मूर्ती क्र.|Idol no.
+मूर्ती क्रमांक|Idol number
+मूर्ती क्रमांक:|Idol number:
+मूर्ती:|Idol:
+बुकिंग|Booking
+बुकिंग आयडी|Booking ID
+बुकिंग आयडी:|Booking ID:
+बुकिंग क्रमांक|Booking number
+बुकिंग दिनांक|Booking date
+नवीन बुकिंग|New booking
+बुकिंग शोधा|Find booking
+मुख्यपृष्ठ|Home
+गणपती|Ganpati
+गणपती बुकिंग|Ganpati Booking
+व्यवस्थापक|Manager
+लॉगआउट|Sign out
+बाहेर पडा|Sign out
+· हंगाम|· Season
+बुकिंग काउंटर|Booking counter
+बुकिंगचे काम|Booking tasks
+एकूण बुकिंग|Total bookings
+पूर्ण जमा|Fully paid
+बाकी|Outstanding
+बाकी जमा|Collect payment
+रद्द विनंती|Cancellation request
+बुकिंग रद्द / परतावा|Cancellation / refund
+हा जुना हंगाम आहे. नवीन बुकिंगसाठी डॅशबोर्डवर सक्रिय हंगाम निवडा.|This is a past season. Select the active season in the dashboard to make new bookings.
+॥ श्री गणेशाय नमः ॥|Shri Ganeshaya Namah
+गणपती बाप्पा मूर्ती बुकिंग पोर्टल|Ganpati idol booking portal
+लॉगिन युझरनेम (Username) *|Username *
+पासवर्ड (Password) *|Password *
+पासवर्ड टाका|Enter password
+उदा. shiv123 किंवा rahul|e.g. shiv123 or rahul
+लॉगिन करत आहे...|Signing in...
+लॉगिन करा & बुकिंग चालू करा|Sign in
+🔒 सुरक्षित गणपती बाप्पा मूर्ती बुकिंग सिस्टीम|🔒 Secure Ganpati booking system
+लॉगिन अयशस्वी. कृपया युझरनेम व पासवर्ड तपासा.|Sign-in failed. Check your username and password.
+युझरनेम किंवा पासवर्ड चुकीचा आहे!|Incorrect username or password!
+कृपया स्टॉलचे नाव टाका.|Enter the stall name.
+कृपया युझरनेम आणि पासवर्ड टाका.|Enter username and password.
+सेटअप यशस्वीरीत्या पूर्ण झाला! मुख्य पानावर जात आहे...|Setup complete! Opening the home page...
+सेटअप अपयशी ठरला.|Setup failed.
+🌺 ॥ श्री गणेशाय नमः ॥ 🌺|🌺 Shri Ganeshaya Namah 🌺
+गणपती बाप्पा बुकिंग सिस्टीम|Ganpati booking system
+प्रारंभिक माहिती व स्टॉल नोंदणी (First-Time Setup)|First-time setup
+1. 🏬 स्टॉल माहिती|1. 🏬 Stall information
+2. 👤 मालक खाते|2. 👤 Admin account
+🏬 पायरी १: स्टॉल तपशील प्रविष्ट करा|🏬 Step 1: Enter stall details
+स्टॉल / दुकानाचे नाव *|Stall / shop name *
+स्टॉल क्रमांक|Stall number
+स्टॉलचा पत्ता / ठिकाण|Stall address / location
+ईमेल आयडी (ऐच्छिक)|Email (optional)
+उदा. सदिच्छा कला केंद्र|e.g. Sadichha Kala Kendra
+उदा. स्टॉल क्र.१०|e.g. Stall no. 10
+उदा. उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक|e.g. Gangapur Road, Nashik
+उदा. 8390397800|e.g. 8390397800
+उदा. contact@example.com|e.g. contact@example.com
+पुढे जा (Next) ➔|Next ➔
+👤 पायरी २: मालकाचे लॉगिन खाते तयार करा|👤 Step 2: Create the admin account
+मालकाचे नाव (Display Name) *|Display name *
+उदा. शिव / अविनाश पाटील|e.g. Shiv / Avinash Patil
+युझरनेम (Username for Login) *|Username *
+उदा. shiv123|e.g. shiv123
+सर्व्हर सेटअप की (SETUP_KEY)|Server setup key (SETUP_KEY)
+सुपर अॅडमिन पासवर्ड (किमान १० अक्षरे) *|Super admin password (at least 10 characters) *
+◀ मागे|◀ Back
+सेटअप सेव्ह होत आहे...|Saving setup...
+🚀 सेटअप पूर्ण करा व अ‍ॅप सुरू करा|Complete setup and start
+नाव / मोबाईल / बुकिंग / मूर्ती|Name / phone / booking / idol
+बुकिंग डेटा लोड करताना अडचण आली.|Could not load bookings.
+अपडेट अयशस्वी.|Update failed.
+अपडेट करताना त्रुटी आली.|Could not update.
+हटवण्यात त्रुटी.|Could not delete.
+हटवताना त्रुटी (फक्त सुपर अॅडमिन हक्क).|Could not delete (super admin permission required).
+✏️ बुकिंग संपादन:|Edit booking:
+एकूण रक्कम ₹|Total amount ₹
+जमा रक्कम ₹|Amount received ₹
+बदल जतन करा|Save changes
+रक्कम (₹)|Amount (₹)
+जमा (₹)|Received (₹)
+बाकी (₹)|Outstanding (₹)
+⚠️ कायमस्वरूपी हटवा|⚠️ Delete permanently
+दैनिक हिशेब · IST|Daily closing · IST
+हिशेबाची तारीख|Closing date
+व्यवहार CSV|Transactions CSV
+जमा|Received
+− परतावे|− Refunds
+कर्मचारी|Staff
+रोख|Cash
+बँक|Bank
+परतावे|Refunds
+निव्वळ|Net
+एकूण|Total
+पद्धतीनुसार रक्कम परतावे वजा करून दाखवली आहे.|Amounts by method are shown after refunds.
+प्रत्यक्ष निव्वळ रोख (सुरुवातीची शिल्लक वगळून)|Actual net cash (excluding opening balance)
+हिशेब जुळला|Cash matches
+दिवसाचे व्यवहार (|Transactions for the day (
+डेटा एक्सपोर्ट करताना त्रुटी आली.|Could not export data.
+डेटा एक्सपोर्ट (Export Data to CSV)|Export data to CSV
+सर्व बुकिंग्स, पेमेंट व ग्राहक तपशील एका क्लिकवर एक्सेल किंवा CSV फॉरमॅटमध्ये डाऊनलोड करा.|Download booking, payment and customer details as a CSV file.
+एक्सपोर्ट फाईलमध्ये समाविष्ट असणारे तपशील:|Fields included in the export:
+एकूण रक्कम (₹)|Total amount (₹)
+जमा रक्कम (₹)|Received (₹)
+बाकी रक्कम (₹)|Outstanding (₹)
+पेमेंट प्रकार|Payment method
+बुकिंग करणारा|Booked by
+सद्यस्थिती|Current status
+अंतिम भरणा तपशील|Final payment details
+रद्दीकरण कारण|Cancellation reason
+CSV फाईल यशस्वीरित्या डाऊनलोड झाली आहे!|CSV downloaded successfully!
+फाईल तयार होत आहे...|Preparing file...
+सर्व बुकिंग्ज CSV डाऊनलोड करा|Download all bookings CSV
+उपलब्ध|Available
+आरक्षित|Reserved
+विक्री बंद|Blocked
+वितरित|Delivered
+प्रतीक्षेत|Pending
+तयार|Ready
+रवाना|Dispatched
+सुपूर्द|Completed
+माहिती जतन किंवा लोड करता आली नाही. तपशील तपासा.|Could not load or save information. Check the details.
+हंगाम बदलता आला नाही|Could not switch season
+उत्सव हंगाम|Festival season
+· सक्रिय|· Active
+जुना हंगाम · नवीन बुकिंग बंद|Past season · New bookings closed
+सक्रिय हंगाम|Active season
+· हस्तांतरण झाले|· Transferred
+सर्व|All
+वर्णन|Description
+किंमत ₹|Price ₹
+किंमत|Price
+स्टॉक हस्तांतरण|Transfer stock
+स्टॉल निवडा|Select stall
+मूर्ती शोधा|Find idol
+मूर्ती क्र. किंवा वर्णन शोधा|Search idol no. or description
+हस्तांतरण|Transfer
+या हंगामात अजून मूर्ती नोंदवलेल्या नाहीत.|No idols registered for this season.
+वितरण नोंद जतन झाली.|Delivery record saved.
+बुकिंग, मूर्ती किंवा नाव|Booking, idol or name
+वितरण स्थिती|Delivery status
+पूर्ण पेमेंटनंतरच मूर्ती रवाना किंवा सुपूर्द करता येईल.|Idols can be dispatched or handed over after full payment.
+प्रकार|Type
+स्टॉलवरून|Pickup
+घरपोच|Home delivery
+नियोजित वेळ (IST)|Scheduled time (IST)
+पत्ता / सूचना|Address / instructions
+स्वीकारणाऱ्याचे नाव|Recipient name
+बुकिंग / मूर्ती|Booking / idol
+वितरण · IST|Delivery · IST
+बदलांची नोंद उपलब्ध नाही.|No change history available.
+आणखी नोंदी|More records
+सक्रिय हंगाम ·|Active season ·
+हंगाम बदलल्यावर मागील बुकिंग, हिशेब व साठा कायम राहतील. नवीन हंगामात स्वतंत्र साठा नोंदवा.|Previous bookings, accounts and inventory are retained. Add inventory separately for the new season.
+हंगामाचे वर्ष|Season year
+हंगाम सक्रिय करा|Activate season
+सर्व स्टॉलचा बॅकअप ·|All-stall backup ·
+स्वयंचलित|Automatic
+शेवटचा बॅकअप|Last backup
+IST · एकूण|IST · Total
+शेवटचा प्रयत्न अयशस्वी झाला. सर्व्हर लॉग तपासा.|The last attempt failed. Check the server logs.
+कर्मचारी (Staff)|Staff
+स्टॉल ॲडमिन|Stall Admin
+सुपर ॲडमिन|Super Admin
+टीम माहिती उपलब्ध नाही.|Team information unavailable.
+खाते जतन झाले.|Account saved.
+नाव, युझरनेम व पासवर्ड तपासा.|Check the name, username and password.
+सक्रिय ॲडमिन ·|Active admins ·
+सक्रिय कर्मचारी|Active staff
+टीम शोधा|Find team member
+नाव किंवा युझरनेम|Name or username
++ खाते जोडा|+ Add account
+या स्टॉलवर ॲडमिन नाही. विद्यमान कर्मचाऱ्याची भूमिका बदला किंवा|This stall has no admin. Change an existing staff member's role or
+स्टॉल ॲडमिन जोडा|Add stall admin
+खाते संपादन|Edit account
+नवीन खाते|New account
+पूर्ण नाव|Full name
+युझरनेम|Username
+भूमिका|Role
+स्टॉल बदला|Transfer to stall
+नवीन पासवर्ड (ऐच्छिक)|New password (optional)
+पासवर्ड · किमान १० अक्षरे|Password · at least 10 characters
+खाते सक्रिय|Account active
+बदलीसाठी नवीन पासवर्ड द्या. मागील बुकिंग व व्यवहार मूळ स्टॉलवर राहतील.|Set a new password for the transfer. Previous bookings and transactions remain at the original stall.
+ही भूमिका बदलण्यापूर्वी दुसरा सक्रिय स्टॉल ॲडमिन नेमा.|Appoint another active stall admin before changing this role.
+खाते सापडले नाही.|Account not found.
+तुमचे खाते · सेटिंग्ज|Your account · Settings
+स्टॉलचे नाव|Stall name
+पत्ता|Address
+संपर्क मोबाईल|Contact phone
+ईमेल|Email
+स्टॉल लोड करता आले नाहीत.|Could not load stalls.
+स्टॉल व ॲडमिनचे तपशील तपासा.|Check stall and admin details.
+सर्व स्टॉल ·|All stalls ·
+· ॲडमिन नेमणे बाकी|· Admin appointment pending
+स्टॉल शोधा|Find stall
+स्टॉल, कोड किंवा ॲडमिन शोधा|Search stall, code or admin
++ नवीन स्टॉल|+ New stall
+नवीन स्टॉल व ॲडमिन|New stall and admin
+स्टॉल सक्रिय|Stall active
+स्टॉल बंद केल्यास त्याच्या ॲडमिन आणि कर्मचाऱ्यांचा प्रवेश थांबेल.|Disabling this stall blocks access for its admins and staff.
+स्टॉल सापडला नाही.|Stall not found.
+ॲडमिन · @|Admin · @
+ॲडमिन नेमा|Assign admin
+टीम|Team
+आढावा|Overview
+टीम व्यवस्थापन|Manage team
+स्टॉलची माहिती यशस्वीरीत्या अपडेट झाली!|Stall information updated!
+स्टॉल माहिती अपडेट करता आली नाही.|Could not update stall information.
+कृपया नाव टाका.|Enter your name.
+प्रोफाईलचे नाव अपडेट झाले!|Profile name updated!
+प्रोफाईल नाव अपडेट करताना त्रुटी.|Could not update profile name.
+नवीन पासवर्ड आणि कन्फर्म पासवर्ड जुळत नाहीत.|New password and confirmation do not match.
+पासवर्ड यशस्वीरीत्या बदलला!|Password changed successfully!
+सध्याचा पासवर्ड चुकीचा आहे.|Current password is incorrect.
+पासवर्ड बदलताना त्रुटी निर्माण झाली.|Could not change password.
+🏬 स्टॉल माहिती एडिट करा|Edit stall details
+पत्ता / ठिकाण|Address / location
+ईमेल आयडी|Email
+सेव्ह होत आहे...|Saving...
+💾 स्टॉल माहिती सेव्ह करा|Save stall details
+👤 मालक प्रोफाईल|My profile
+तुमचे नाव (Display Name)|Display name
+अपडेट होत आहे...|Updating...
+✏️ नाव अपडेट करा|Update name
+🔑 पासवर्ड बदला|Change password
+सध्याचा पासवर्ड|Current password
+नवीन पासवर्ड|New password
+नवीन पासवर्ड पुन्हा टाका|Confirm new password
+पासवर्ड बदलत आहे...|Changing password...
+🔒 पासवर्ड सेव्ह करा|Save password
+एकूण व्यवसाय (Total Business)|Total business
+निव्वळ जमा (Net received)|Net received
+रोख जमा (Cash Received)|Cash received
+UPI + बँक|UPI + Bank
+एकूण बुकिंग्ज (Total)|Total bookings
+बुकिंग चालू (BOOKED)|Open bookings
+पूर्ण जमा (PAID)|Fully paid
+बुकिंग रद्द (CANCELLED)|Cancelled bookings
+सर्व दिवसांचा हिशेब|Season totals
+एकूण जमा ₹|Gross receipts ₹
+− परतावा ₹|− Refunds ₹
+= निव्वळ जमा|= Net received
+सक्रिय बुकिंग ₹|Active bookings ₹
+· रद्द बुकिंगवर ठेवलेली रक्कम ₹|· Retained on cancelled bookings ₹
+रोख ₹|Cash ₹
+· UPI ₹|· UPI ₹
+· बँक ₹|· Bank ₹
+जुनी जमा ₹|Opening balance ₹
+एकूण रकमेत समाविष्ट आहे. तारीख, पद्धत व मालक अज्ञात आहेत.|Included in the total. Date, method and collector are unknown.
+👤 मालक संकलन परफॉर्मन्स (Owner Collection Performance)|Team collections
+मालकाचे नाव (Owner)|Employee name
+बुकिंग मोजणी (Bookings)|Booking count
+रोख जमा (Cash ₹)|Cash received (₹)
+UPI + बँक (₹)|UPI + Bank (₹)
+एकूण संकलन (Total ₹)|Total collections (₹)
+ॲनालिटिक्स डेटा लोड होत आहे...|Loading analytics...
+AI ॲनालिटिक्स लोड करताना त्रुटी आली.|Could not load AI analytics.
+क्षमस्व, उत्तर मिळवताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.|Could not retrieve an answer. Please try again.
+API Key सेव्ह करताना त्रुटी आली.|Could not save API key.
+आजचे एकूण संकलन किती?|What is today's total collection?
+सर्वात जास्त बाकी कोणाकडे आहे?|Who has the highest outstanding balance?
+रोख आणि UPI चे प्रमाण काय आहे?|What is the cash to UPI split?
+कोणत्या सह-मालकाने सर्वाधिक व्यवसाय केला?|Which employee generated the most business?
+पुढील ३ दिवसांची बाकी वसुली रणनीती काय असावी?|What is the collection strategy for the next three days?
+🤖 AI व्यवसाय विश्लेषण तयार होत आहे...|Preparing AI business analysis...
+बुद्धिमान व्यवसाय सल्लागार|Intelligent Business Advisor
+AI व्यवसाय विश्लेषण व स्मार्ट अंतर्दृष्टी|AI business analysis
+Google Gemini 1.5 Flash द्वारे संकलन गती अंदाज, वसुली रणनीती व दैनिक व्यवसाय विश्लेषण.|Collection forecasts, recovery strategies and daily analysis powered by Google Gemini.
+API Key बदला|Change API key
+🔑 Gemini Key जोडा|Add Gemini key
+व्यवसाय संकलन स्थिती (Health Index)|Collection health
+कलेक्शन दर|Collection rate
+Google Gemini 1.5 Flash API की|Google Gemini 1.5 Flash API Key
+Google AI Studio मधून मोफत Gemini API Key मिळवून येथे सेव्ह करा.|Get a Gemini API key from Google AI Studio and save it here.
+Gemini API की|Gemini API Key
+उदा. AIzaSy...|e.g. AIzaSy...
+सध्याची स्थिती:|Current status:
+✅ जोडलेली आहे|✅ Connected
+❌ जोडलेली नाही|❌ Not connected
+🔗 मोफत Key मिळवा (Google AI Studio)|Get key (Google AI Studio)
+तपासत आहे...|Checking...
+सेव्ह करा|Save
+AI व्यवसाय सारांश (Executive Summary)|AI executive summary
+ताजे विश्लेषण मिळवा|Refresh analysis
+ठळक अंतर्दृष्टी व सूचना (Key Takeaways)|Key insights and suggestions
+AI ला विचारा (Ask AI Copilot)|Ask AI
+स्टॉलच्या व्यवसायाबाबत कोणताही प्रश्न मराठी, इंग्रजी किंवा मिंग्लिशमध्ये विचारा|Ask about your stall in Marathi or English.
+उदा. आजचे संकलन किती? किंवा सर्वात जास्त बाकी कोणाकडे आहे?|e.g. What is today's collection or who has the highest outstanding balance?
+शोधत आहे...|Searching...
+विचारा|Ask
+💡 सुचवलेले प्रश्न:|Suggested questions:
+प्रश्न:|Question:
+AI उत्तर तयार करत आहे...|AI is preparing an answer...
+दैनिक व्यवसाय अहवाल (Daily Report)|Daily report
+कॉपी झाले! ✅|Copied! ✅
+कॉपी करा|Copy
+शेअर|Share
+बाकी रक्कम वसुली अलर्ट (Top Pending Dues)|Top outstanding balances
+१-क्लिकमध्ये WhatsApp पेमेंट आठवण मेसेज पाठवा|Send WhatsApp payment reminders
+🎉 कोणत्याही ग्राहकाकडे मोठी बाकी रक्कम शिल्लक नाही!|No customer has a large outstanding balance!
+ग्राहक व मूर्ती क्र.|Customer and idol no.
+बाकी रक्कम|Outstanding amount
+एकूण: ₹|Total: ₹
+WhatsApp वर आठवण मेसेज पाठवा|Send WhatsApp reminder
+आठवण पाठवा|Send reminder
+बुकिंग शोध व फिल्टर (Search & Filters)|Search and filters
+नाव, मोबाईल, आयडी, तारीख किंवा मालकानुसार रेकॉर्ड्स फिल्टर करा|Filter by name, mobile, ID, date or employee.
+सर्व बुकिंग्ज|All bookings
+⏳ बाकी असणारे (BOOKED)|⏳ Outstanding bookings
+✅ पूर्ण पेड (PAID)|✅ Fully paid
+🛑 रद्द (CANCELLED)|🛑 Cancelled
+शोध फील्ड (Field)|Search field
+सर्व फील्ड्स (All Fields)|All fields
+ग्राहकाचे नाव (Name)|Customer name
+मोबाईल नंबर (Mobile)|Mobile number
+बुकिंग आयडी (Booking ID)|Booking ID
+मूर्ती क्रमांक (Statue No)|Idol number
+शोधा (Search Query)|Search query
+उदा. नाव, मोबाईल किंवा मूर्ती क्र.|e.g. name, mobile or idol no.
+दिनांक पासून (From)|From date
+दिनांक पर्यंत (To)|To date
+नोंदवलेली सर्व बुकिंग्ज (|All recorded bookings (
+कोणतेही जुळणारे बुकिंग रेकॉर्ड सापडले नाही.|No matching bookings found.
+फिल्टर रीसेट करा|Reset filters
+रक्कम तपशील|Amount details
+ऑडिट / पेमेंट माहिती|Audit / payment details
+कृती / पावती|Actions / receipt
+जमा: ₹|Received: ₹
+बाकी: ₹|Outstanding: ₹
+व्यवहार (|Transactions (
+जुनी जमा|Opening balance
+परतावा|Refund
+जमा:|Received:
+रद्द:|Cancelled:
+ग्राहकाची विनंती|Customer request
+बाकी येणे|Outstanding
+मराठी बिल PDF उघडा|Open Marathi receipt PDF
+WhatsApp पावती पाठवा|Send WhatsApp receipt
+संकलन व मालक कार्यक्षमता विश्लेषण (Performance Analytics)|Collection and team performance
+रोख, ऑनलाईन जमा व को-ओनर संकलन लीडरबोर्ड|Cash, online payments and team collections
+एकूण संकलित रक्कम|Total collected
+यात जुनी जमा ₹|Includes opening balance ₹
+समाविष्ट आहे|included
+रोख संकलन (Cash)|Cash collection
+% रोख प्रमाण|% cash
+ऑनलाईन / UPI|Online / UPI
+% ऑनलाईन प्रमाण|% online
+एकूण बाकी रक्कम|Total outstanding
+सह-मालक (Co-owner)|Employee
+नोंदवलेली बुकिंग्ज|Bookings recorded
+ऑनलाईन जमा (UPI ₹)|Online received (UPI ₹)
+कृपया बुकिंग आयडी किंवा मोबाईल नंबर टाका.|Enter a booking ID or mobile number.
+रद्द करण्यात त्रुटी.|Could not cancel booking.
+अपरिहार्य कारणास्तव ग्राहकाची मूर्ती बुकिंग सुरक्षितपणे रद्द करा|Cancel or refund a customer's booking.
+व्यवहार यशस्वीरीत्या नोंदवला!|Transaction recorded successfully!
+पावती PDF|Receipt PDF
+रद्द करण्याचे कारण|Cancellation reason
+रद्द करण्यासाठी बुकिंग आयडी, मोबाईल किंवा मूर्ती क्र. शोधा|Search booking ID, mobile or idol no. to cancel
+रद्द / परताव्यासाठी निवडलेले बुकिंग|Booking selected for cancellation / refund
+परताव्याची विनंती (₹)|Requested refund (₹)
+प्रत्यक्ष परत केलेली रक्कम (₹)|Amount actually refunded (₹)
+परताव्याची पद्धत|Refund method
+सध्या जमा ₹|Currently received ₹
+परताव्यानंतर शिल्लक|Balance after refund
+फक्त दिलेल्या परताव्याची नोंद करा. या प्रणालीतून पैसे पाठवले जात नाहीत.|Record the actual refund. The system does not transfer money.
+रद्द / परताव्याचे कारण|Cancellation / refund reason
+उदा. ग्राहकाची वैयक्तिक अडचण / मूर्ती बदलली / ऑर्डर रद्द|e.g. customer request / idol change / order cancelled
+व्यवहार नोंदवणारे|Recorded by
+रद्द करत आहे...|Processing...
+मंजुरीसाठी पाठवा|Submit for approval
+परतावा नोंदवा|Record refund
+बुकिंग रद्द करा|Cancel booking
+मंजुरीसाठी पाठवायचे का?|Submit for approval?
+परतावा नोंदवायचा का?|Record refund?
+बुकिंग रद्द करायचे का?|Cancel booking?
+मंजुरीपूर्वी पैसे परत देऊ नका.|Wait for approval before refunding.
+ही नोंद कायम राहील.|This record will be retained.
+कॅश|Cash
+ऑनलाईन|Bank
+कॅश (Cash)|Cash
+ऑनलाईन (Bank)|Bank
+अपडेट करण्यात त्रुटी.|Could not update.
+शिल्लक बाकी रक्कम जमा करणे|Collect outstanding payment
+बुकिंग शोधून उर्वरित किंवा अंशतः बाकी रक्कम जमा करा व पावती द्या|Find a booking, collect a partial or full payment, and issue a receipt.
+बाकी रक्कम जमा नोंदणी यशस्वी! (|Payment saved successfully! (
+PAID - पूर्ण जमा|Fully paid
+अंशतः जमा|Partially paid
+आता जमा केलेली रक्कम|Amount received now
+अपडेटेड मराठी बिल PDF पहा / प्रिंट|View / print updated Marathi receipt
+WhatsApp वर पावती पाठवा|Send receipt on WhatsApp
+बुकिंग आयडी (उदा. GB-2026-0001), मोबाईल नंबर किंवा मूर्ती क्र. शोधा|Search booking ID (e.g. GB-2026-0001), phone or idol no.
+बुकिंग माहिती व शिल्लक बाकी हिशोब|Booking and outstanding balance
+एकूण रक्कम:|Total amount:
+आधी जमा रक्कम:|Previously received:
+💰 आता जमा करायची नवीन रक्कम (₹):|Amount to collect now (₹):
+आधी जमा झालेली रक्कम:|Previously received:
++ आता नवीन जमा:|+ New payment:
+उर्वरित बाकी येणे:|Remaining balance:
+(पूर्ण पेड ✅)|(Fully paid ✅)
+पेमेंट पद्धत|Payment method
+रक्कम घेणारे|Collected by
+अपडेट करत आहे...|Updating...
+जमा नोंदवा|Record payment
+→ 'PAID' (पूर्ण जमा)|→ Fully paid
+→ अंशतः बाकी नोंदवा|→ Partial payment
+ही मूर्ती विक्रीसाठी उपलब्ध नाही.|This idol is unavailable for sale.
+⚠️ सावधान! हा मूर्ती क्रमांक आधीच बुक झाला आहे.|⚠️ This idol number is already booked.
+कॅमेरा सुरू करताना त्रुटी आली. कृपया कॅमेरा परवानगी (Permission) तपासा.|Could not start the camera. Check camera permission.
+कृपया दुसरा मूर्ती क्रमांक टाका.|Enter a different idol number.
+बुकिंग नोंदणी यशस्वी झाली!|Booking saved successfully!
+शिल्लक बाकी|Outstanding balance
+मराठी PDF बिल डाऊनलोड / प्रिंट|Download / print Marathi receipt
+मूर्तीचा लाईव्ह फोटो घ्या|Take a photo of the idol
+फोटो सेव्ह करा|Save photo
+उदा. अमित देशपांडे|e.g. Amit Deshpande
+१० अंकी मोबाईल नंबर|10-digit mobile number
+ईमेल (ऐच्छिक)|Email (optional)
+उदा. example@gmail.com|e.g. example@gmail.com
+उदा. M-108 किंवा लालबाग-०१|e.g. M-108 or Lalbag-01
+मूर्तीचा फोटो (ऐच्छिक)|Idol photo (optional)
+कॅमेरा उघडा|Open camera
+कॅमेरा|Camera
+मूर्तीचा फोटो|Statue Preview
+फोटो काढा|Remove photo
+रक्कम व पेमेंट|Amount and payment
+आता जमा (₹)|Amount received now (₹)
+एकूण रक्कम|Total amount
+जमा ॲडव्हान्स|Advance received
+शिल्लक बाकी येणे|Outstanding balance
+बुकिंग नोंदवणारे|Booked by
+नोंदणी करत आहे...|Saving booking...
+बुकिंग जतन करा व पावती तयार करा|Save booking and create receipt
+स्टॉल|Stall
+स्टॉल फिल्टर|Stall filter
+हंगाम|Season
+तारीख कालावधी|Date range
+सर्व स्टॉल|All stalls
+सर्व भूमिका|All roles
+निष्क्रिय|Inactive
+शेवटचे लॉगिन|Last login
+पुन्हा लोड करा|Reload
+वेळ · IST|Time · IST
+वापरकर्ता|User
+तपशील|Details
+← नवीन|← Newer
+जुने →|Older →
+सर्व हंगाम|All seasons
+← मागील|← Previous
+पुढील →|Next →
+↓ CSV · हे पृष्ठ|↓ CSV · This page
+↓ CSV · रुपये|↓ CSV · INR
+प्रिंट / PDF|Print / PDF
+मूर्ती|Idol
+मूल्य|Value
+देय|Due
+वितरण|Delivery
+वितरण बाकी|Pending delivery
+बुक केलेले|Booked
+रद्द|Cancelled
+यशस्वीरित्या मंजूर|Approved
+मंजुरी बाकी|Pending review
+सादर करणारे|Submitted by
+सादर केले|Submitted
+मंजूर करा|Approve
+नाकारा|Decline
+मेनू|Menu
+बंद करा|Close
+सुरुवात|start
+शेवट|end
+नोंद|Notes
+इतर|Other
+अज्ञात|Unknown
+रोख|CASH
+बँक|BANK
+अज्ञात|UNKNOWN
+बुकिंग चालू|BOOKED
+पूर्ण जमा|PAID
+रद्द|CANCELLED
+उपलब्ध|AVAILABLE
+आरक्षित|RESERVED
+विक्री बंद|BLOCKED
+वितरित|DELIVERED
+प्रतीक्षेत|PENDING
+तयार|READY
+रवाना|DISPATCHED
+सुपूर्द|COMPLETED
+स्टॉलवरून|PICKUP
+घरपोच|DELIVERY
+ॲडव्हान्स|ADVANCE
+जमा|PAYMENT
+परतावा|REFUND
+जुनी जमा|OPENING
+तयार केले|CREATE
+संपादन|UPDATE
+हटवले|DELETE
+रद्द|CANCEL
+वितरण|HANDOVER
+लॉगिन|LOGIN
+खाते तयार|CREATE_ACCOUNT
+स्टॉल तयार|CREATE_STALL
+स्टॉल बदल|UPDATE_STALL
+पासवर्ड बदल|PASSWORD_CHANGE
+पासवर्ड रीसेट|PASSWORD_RESET
+खाते बदल|UPDATE_ACCOUNT
+निर्यात|EXPORT
+हंगाम|SEASON
+मूर्ती साठा|INVENTORY
+साठा हस्तांतरण|STOCK_TRANSFER
+हिशेब सादर|SUBMIT_CLOSING
+हिशेब मंजूर|APPROVE_CLOSING
+हिशेब पुन्हा उघडला|REOPEN_CLOSING
+रोख जमा नोंद|CASH_COUNT
+रद्द विनंती|REQUEST_CANCEL
+परतावा विनंती|REQUEST_REFUND
+रद्द मंजूर|APPROVED_CANCEL
+परतावा मंजूर|APPROVED_REFUND
+रद्द नाकारले|DECLINED_CANCEL
+परतावा नाकारला|DECLINED_REFUND
+मंजुरीसाठी पाठवले. अद्याप व्यवहार झालेला नाही.|Sent for approval. No transaction has occurred yet.
+बुकिंग सापडले नाही|Booking not found
+बुकिंग सापडली|Booking found
+रक्कम आणि इतर तपशील तपासा.|Check the amount and other details.
+उत्तर मिळाले नाही. पुन्हा नोंद करण्यापूर्वी व्यवहार तपासा.|No response received. Check the transaction before retrying.
+स्टॉलची माहिती अपडेट झाली!|Stall information updated!
+रक्कम बदलली आहे. बुकिंग पुन्हा शोधा.|The amount changed. Search for the booking again.
+आरक्षित मूर्तीमध्ये बदल करता येणार नाही.|Reserved idols cannot be edited.
+पूर्ण रक्कम जमा झाल्यावरच मूर्ती देता येईल.|The idol can be handed over only after full payment.
+स्टॉल लोड करता आले नाहीत|Cannot load stalls
+माहिती लोड किंवा जतन करता आली नाही. पुन्हा प्रयत्न करा.|Unable to load or save data. Please retry.
+अधिक फिल्टर|More filters
+सर्व स्थिती|All statuses
+हिशेब जतन झाला|Already approved
+रक्कम धन असावी|Amount must be positive
+बाकी रकमेपेक्षा जास्त पेमेंट|Payment exceeds the outstanding balance
+मंजुरीची प्रतीक्षा|Awaiting manager review
+बुकिंगची स्थिती बदलली|Booking status changed
+परतावा जमा रकमेपेक्षा जास्त आहे|Refund exceeds the amount held
+दुसरा युझरनेम निवडा|Choose another username
+सक्रिय स्टॉल निवडा|Choose an active destination stall
+बदलीसाठी नवीन पासवर्ड द्या|Set a new password for the transferred employee
+आधी दुसरा सक्रिय स्टॉल ॲडमिन नेमा|Appoint another active stall admin first
+फरकाचे कारण द्या|Explain the cash difference
+भविष्यातील तारखेचा हिशेब देता येत नाही|Future closing
+नवीन हिशेब पुन्हा लोड करा|Reload the latest closing
+व्यवहार बदलले. नवीन हिशेब सादर करा.|Transactions changed. Submit a new count.
+फक्त सुपर ॲडमिन|Superadmin required
+प्रवेश नाकारला|Access denied
+पुन्हा लॉगिन करा|Please sign in again
+कृपया कारण द्या|Provide a reason
+हिशेब पुन्हा लोड करा|Refresh the closing
+व्यवस्थापकाने या दिवसाचा हिशेब सादर केला आहे|Manager has already submitted this day
+हा दिवस मंजूर आहे. पुढील खुल्या दिवशी व्यवहार नोंदवा.|This day is already approved. Record the transaction on the next open day.
+किमान १० अक्षरे आणि कमाल ७२ UTF-8 बाइट वापरा|Use at least 10 characters and at most 72 UTF-8 bytes
+फक्त प्लॅटफॉर्म ॲडमिन स्टॉल ॲडमिन नेमू शकतो|Only the platform administrator can appoint stall admins
+स्टॉलचे नाव आवश्यक आहे|Stall name required
+दुसरा स्टॉल कोड निवडा|Choose another stall code
+फक्त प्लॅटफॉर्म ॲडमिन कर्मचारी बदलू शकतो|Only the platform administrator can transfer staff accounts
+२००० ते २१०० दरम्यान हंगाम वर्ष टाका|Enter a festival year between 2000 and 2100
+हे बुकिंग बंद आहे|This booking is closed
+स्थिती बदलली. रिफ्रेश करून पुन्हा प्रयत्न करा.|Status changed. Refresh and try again.
+जमा रक्कम टाका|Enter the amount collected
+परताव्याचे कारण टाका|Please enter the reason for this refund
+बुकिंग आधीच रद्द झाले|Already cancelled
+फक्त रद्द बुकिंगला परतावा देता येतो|Only cancelled bookings can be refunded
+दुसऱ्या व्यवहारासाठी विनंती आयडी वापरला गेला|Request ID already used for another transaction
+आधीच वितरण नोंदले आहे|Dispatch or handover already recorded
+पेमेंट इतिहास व शिल्लक जुळत नाहीत. बुकिंग तपासा.|Payment history and balance disagree. Review this booking.
+फक्त चालू बुकिंगवर पेमेंट स्वीकारले जाते|Only open bookings accept payments
+दोन्ही स्टॉल एकाच हंगामात सक्रिय असावेत|Both stalls must be active in the same season
+साठा अनुपलब्ध किंवा गंतव्य स्टॉलवर क्रमांक आधीच वापरला आहे|Stock unavailable or number already used at destination
+दुसरा स्टॉल निवडा|Choose another stall
+स्त्रोत बदलला|Source changed
+बुकिंग {0} अपडेट झाले!|Booking {0} updated!
+बुकिंग {0} कायमस्वरूपी हटवले!|Booking {0} deleted permanently!
+तुम्हाला नक्की बुकिंग {0} कायमस्वरूपी हटवायचे आहे का?|Do you want to permanently delete booking {0}?
+फरक {0}|Difference {0}
+मूर्ती {0} जतन झाली.|Idol {0} saved.
+{0} · हस्तांतरण झाले|{0} · Transferred
+{0} · {1} यांना मूर्ती दिली आहे? ही नोंद अंतिम आहे.|Confirm idol {0} was handed over to {1}? This record is final.
+{0} हंगाम सक्रिय करायचा का? इतर हंगामात नवीन बुकिंग बंद होईल.|Activate season {0}? New bookings will close in other seasons.
+{0} यांचे खाते दुसऱ्या स्टॉलवर हलवायचे का? पूर्वीचे व्यवहार मूळ स्टॉलवरच राहतील.|Transfer {0} to a different stall? Previous transactions remain at the original stall.
+बुकिंग {0} यशस्वीरित्या रद्द करण्यात आले.|Booking {0} was cancelled successfully.
+बुकिंग आयडी {0} चे स्टेटस आधीच 'PAID' (पूर्ण जमा) आहे!|Booking {0} is already fully paid!
+बुकिंग आयडी {0} रद्द (CANCELLED) झाले आहे.|Booking {0} has been cancelled.
+बुकिंग {0} चे बाकी जमा यशस्वीरित्या झाले!|Payment for booking {0} was saved successfully!
+बुकिंग यशस्वीरित्या नोंदवले गेले! आयडी: {0}|Booking saved successfully! ID: {0}
+₹{0} जमा झाले. बाकी ₹{1}|₹{0} received. Outstanding ₹{1}
+बुकिंग रद्द • परत केले ₹{0} • ठेवले ₹{1}|Booking cancelled • Refunded ₹{0} • Retained ₹{1}
+स्टॉल व प्रशासक खाते तयार झाले • {0}|Stall and admin account created • {0}
+'{0}' साठी कोणतेही जुळणारे बुकिंग रेकॉर्ड सापडले नाही.|No matching booking found for '{0}'.
+मंजूर · {0}|Approved · {0}
+{0} • {1} • परतावा ₹{2} ({3}) • ठेवलेली रक्कम ₹{4}. मंजुरीपूर्वी पैसे परत देऊ नका.|{0} • {1} • Refund ₹{2} ({3}) • Retained ₹{4}. Wait for approval before refunding.
+{0} • {1} • परतावा ₹{2} ({3}) • ठेवलेली रक्कम ₹{4}. ही नोंद कायम राहील.|{0} • {1} • Refund ₹{2} ({3}) • Retained ₹{4}. This record will be retained.
+सदिच्छा कला केंद्र|Sadichha Kala Kendra
+पूर्ण जमा|Paid
+प्राप्त|Received
+कार्यवाही|Action
+प्रशासक|Admin
+🟢 Gemini 1.5 Flash ऑनलाइन|🟢 Gemini 1.5 Flash Live
+⚡ ऑफलाइन विश्लेषण|⚡ Offline Smart Engine
+कृपया प्रश्न टाका.|Enter a question.
+API Key काढून टाकण्यात आली आहे.|API key removed.
+Gemini API Key अवैध आहे किंवा इंटरनेटशी संपर्क होत नाही. कृपया योग्य Key टाका.|Gemini API key is invalid or the internet is unavailable. Enter a valid key.
+🎉 Gemini 1.5 Flash AI API यशस्वीरीत्या जोडली गेली आहे!|🎉 Gemini API connected successfully!
+एकूण|TOTAL
+कृती|Actions
+पावती|Receipt
+अधिक|More
+नोंदणी|Registration
+संपूर्ण|All
+वैध सर्व्हर सेटअप की आवश्यक आहे|A valid server setup key is required
+बुकिंग आता अस्तित्वात नाही|Booking no longer exists
+रद्द बुकिंगची मूर्ती बदलता येत नाही|Cancelled statue number cannot be changed
+रोख, UPI किंवा बँक निवडा|Choose Cash, UPI or Bank
+एक स्पष्ट सक्रिय रक्कम घेणारा निवडा|Choose an unambiguous active collector
+वितरण आधीच रवाना झाले आहे|Delivery already dispatched
+रवाना किंवा सुपूर्द केलेले बुकिंग लॉक आहे|Dispatched or completed booking is locked
+प्रदर्शित नाव आवश्यक आहे|Display name required
+एकूण रक्कम धन असावी आणि ॲडव्हान्स एकूणपेक्षा जास्त नसावा|Enter a positive total and an advance no greater than the total
+१०० अक्षरांपर्यंत मूर्ती क्रमांक टाका|Enter a statue number of up to 100 characters
+आर्थिक इतिहास सुरक्षित आहे. बुकिंग रद्द करा.|Financial history is protected. Cancel the booking instead.
+भविष्यातील तारखेची रोख नोंद देता येत नाही|Future count
+नियोजित वेळेसाठी टाइमझोन द्या|Include a timezone for the appointment
+बुकिंग तपशील अवैध आहेत|Invalid booking details
+अवैध तारीख श्रेणी|Invalid date range
+सक्रिय स्टॉल नेमलेला नाही|No active stall assigned
+कोणतीही प्रलंबित विनंती नाही|No pending request
+स्टॉलवरून घेण्याची मूर्ती रवाना करता येत नाही|Pickup cannot be dispatched
+पूर्ण जमा किंवा रद्द बुकिंगची किंमत बदलता येत नाही|Settled or cancelled price cannot be edited
+सेटअप आधीच पूर्ण झाला|Setup already completed
+स्टॉल ॲडमिन आवश्यक आहे|Stall administrator required
+स्टॉल सापडला नाही|Stall not found
+एकूण रक्कम धन असावी आणि सर्व पेमेंटपेक्षा कमी नसावी|Total must be positive and cover all payments
+अज्ञात स्टॉल|Unknown stall
+दोन दशांशांपर्यंत शून्य किंवा धन रक्कम टाका|Use a non-negative amount with at most two decimal places
+आर्थिक इतिहास बदलण्यासाठी पेमेंट, रद्द किंवा परतावा वापरा|Use payment, cancellation or refund actions to change financial history
+युझरनेम आवश्यक आहे|Username required
+खाते निष्क्रीय केले|Account disabled
+पासवर्ड यशस्वीरित्या बदलला|Password changed successfully
+बुकिंग कायमस्वरूपी हटवले|Booking deleted permanently
+बुकिंग यशस्वीरित्या अपडेट झाले|Booking updated successfully
+मूर्ती स्वीकारणाऱ्याचे नाव आवश्यक आहे.|Idol recipient name is required.
+युझर सापडला नाही|User not found
+सध्याचा पासवर्ड चुकीचा आहे|Current password is incorrect
+हा हंगाम बंद आहे. सक्रिय हंगाम निवडा.|This season is closed. Select the active season.
+बुकिंग यशस्वीरित्या नोंदवले गेले!|Booking saved successfully!
+ही नोंद आधीच जतन झाली आहे.|This record was already saved.
+बुकिंगची तारीख|booking_date
+ग्राहकाचे नाव|customer_name
+मोबाईल क्रमांक|mobile_number
+ईमेल|email_id
+मूर्ती क्रमांक|statue_number
+एकूण रक्कम|total_amount
+जमा रक्कम|advance_amount
+पेमेंट पद्धत|payment_mode
+बुकिंग करणारे|booked_by_owner
+बुकिंग स्थिती|booking_status
+अंतिम पेमेंट पद्धत|final_payment_mode
+अंतिम पेमेंट घेणारे|final_payment_owner
+अंतिम पेमेंट तारीख|final_payment_date
+रद्द करण्याचे कारण|cancellation_reason
+रद्द करणारे|cancellation_owner
+रद्द तारीख|cancellation_timestamp
+वितरण स्थिती|fulfillment
+वितरण पद्धत|handover_method
+नियोजित वेळ|scheduled_at
+वितरण नोंद|handover_note
+वितरण पूर्ण वेळ|completed_at
+वितरण करणारे|completed_by
+स्वीकारणारे|recipient

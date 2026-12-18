@@ -1,57 +1,48 @@
+from app.services.operations import log
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import func
 import io
 import csv
 import bcrypt
 from app.models.admin import AdminUser
 from app.models.booking import Booking
 from app.models.stall import Stall
-from app.schemas.admin import CreateOwnerRequest, UpdateOwnerRequest, RegisterOwnerRequest, FirstTimeSetupRequest
-from app.schemas.stall import CreateStallRequest, UpdateStallRequest
-from app.auth.jwt import create_access_token
+from app.schemas.admin import CreateOwnerRequest, UpdateOwnerRequest
+from app.schemas.stall import ProvisionStallRequest, UpdateStallRequest
+from app.auth.jwt import user_token
+from app.database import stall_rows
+from fastapi import HTTPException
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+    return bool(hashed_password and len(plain_password.encode()) <= 72 and
+                bcrypt.checkpw(plain_password.encode(), hashed_password.encode()))
+
 
 def get_password_hash(password: str) -> str:
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    if len(password.strip()) < 10 or len(password.encode()) > 72:
+        raise HTTPException(422, "Use at least 10 characters and at most 72 UTF-8 bytes")
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
-def authenticate_admin(db: Session, username: str, password: str) -> tuple[AdminUser | None, str]:
-    """
-    Authenticate user by username or display_name (case-insensitive & trimmed).
-    Returns (AdminUser, "OK") on success, or (None, detailed_error_message) on failure.
-    """
-    u_clean = username.strip() if username else ""
-    p_raw = password if password is not None else ""
-    p_clean = p_raw.strip()
 
-    if not u_clean:
-        return None, "कृपया युझरनेम किंवा नाव टाका."
-    if not p_clean:
-        return None, "कृपया पासवर्ड टाका."
-
-    # 1. Search by exact username (case-insensitive)
-    user = db.query(AdminUser).filter(func.lower(AdminUser.username) == u_clean.lower()).first()
-
-    # 2. If not found, search by exact display_name (case-insensitive)
-    if not user:
-        user = db.query(AdminUser).filter(func.lower(AdminUser.display_name) == u_clean.lower()).first()
-
-    # 3. If still not found, search by display_name starting with u_clean (e.g., 'शिव' matching 'शिव sir')
-    if not user:
-        user = db.query(AdminUser).filter(func.lower(AdminUser.display_name).startswith(u_clean.lower())).first()
-
-    if not user:
-        return None, f"युझरनेम किंवा नाव '{u_clean}' प्रणालीमध्ये सापडले नाही!"
-
-    # Verify password (try raw and trimmed)
-    if not verify_password(p_raw, user.hashed_password) and not verify_password(p_clean, user.hashed_password):
-        return None, "पासवर्ड चुकीचा आहे! कृपया योग्य पासवर्ड टाका."
-
-    if not user.is_active:
-        return None, f"'{user.display_name or user.username}' हे खाते निष्क्रीय (Deactivated) केले आहे. कृपया ॲडमिनशी संपर्क साधा."
-
+def authenticate_admin(db: Session, username: str, password: str):
+    name = username.strip().lower()
+    users = db.query(AdminUser).filter(func.lower(AdminUser.username) == name).all()
+    if not users:
+        users = db.query(AdminUser).filter(func.lower(AdminUser.display_name) == name).all()
+    user = users[0] if len(users) == 1 else None
+    if not user or not user.is_active or not verify_password(password, user.hashed_password):
+        return None, "Invalid login"
+    # Previously shipped demo passwords must be retired by a local operator.
+    if password in {"admin123", "shiv123", "rahul123", "harshad123"}:
+        return None, "Default password disabled. Ask the administrator to reset it."
+    stall = db.get(Stall, user.stall_id) if user.stall_id else None
+    if not stall or user.role not in ("owner", "stall_admin", "superadmin") or (
+        not stall.is_active and user.role != "superadmin"
+    ):
+        return None, "No active stall assigned"
     return user, "OK"
+
 
 def _stall_to_dict(stall: Stall) -> dict:
     created = stall.created_at.strftime("%Y-%m-%d %H:%M:%S") if getattr(stall, 'created_at', None) else ""
@@ -77,180 +68,41 @@ def _stall_to_dict(stall: Stall) -> dict:
         "created_at": created
     }
 
-def ensure_default_stall(db: Session) -> Stall:
-    # Auto-migration for SQLite tables missing stall_id column
-    for table_name in ["admin_users", "bookings"]:
-        try:
-            db.execute(text(f"ALTER TABLE {table_name} ADD COLUMN stall_id INTEGER"))
-            db.commit()
-        except Exception:
-            db.rollback()
-
-    stall = db.query(Stall).first()
-    if not stall:
-        stall = Stall(
-            stall_code="STALL-001",
-            stall_name="सदिच्छा कला केंद्र",
-            stall_number="स्टॉल क्र.१०",
-            location_address="उदाजी महाराज म्युझियम, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक",
-            contact_phone="8390397800",
-            contact_email="avadhutjagtap1341@gmail.com",
-            is_active=True
-        )
-        db.add(stall)
-        db.commit()
-        db.refresh(stall)
-    
-    # Associate unassigned users and bookings to default stall
-    try:
-        db.query(AdminUser).filter(AdminUser.stall_id == None).update({AdminUser.stall_id: stall.id}, synchronize_session=False)
-        db.query(Booking).filter(Booking.stall_id == None).update({Booking.stall_id: stall.id}, synchronize_session=False)
-        db.commit()
-    except Exception as e:
-        db.rollback()
-        print(f"[Stall Migration Warning] {e}")
-
-    return stall
-
-def ensure_default_admin(db: Session):
-    # Superadmin
-    admin = db.query(AdminUser).filter(func.lower(AdminUser.username) == "admin").first()
-    if not admin:
-        db.add(AdminUser(
-            username="admin",
-            hashed_password=get_password_hash("admin123"),
-            display_name="सुपर अॅडमिन",
-            role="superadmin",
-            is_active=True
-        ))
-    else:
-        admin.is_active = True
-        if not verify_password("admin123", admin.hashed_password):
-            admin.hashed_password = get_password_hash("admin123")
-    
-    # Owners
-    defaults = [
-        ("shiv", "shiv123", "शिव"),
-        ("rahul", "rahul123", "राहुल"),
-        ("harshad", "harshad123", "हर्षद")
-    ]
-    for u, p, d in defaults:
-        existing = db.query(AdminUser).filter(func.lower(AdminUser.username) == u.lower()).first()
-        if not existing:
-            db.add(AdminUser(
-                username=u,
-                hashed_password=get_password_hash(p),
-                display_name=d,
-                role="owner",
-                is_active=True
-            ))
-        else:
-            existing.is_active = True
-            if not verify_password(p, existing.hashed_password) and existing.username in ["shiv", "rahul", "harshad"]:
-                existing.hashed_password = get_password_hash(p)
-    db.commit()
-
 def get_setup_status(db: Session) -> dict:
-    stall = db.query(Stall).first()
-    owner = db.query(AdminUser).filter(AdminUser.role == "owner").first()
-    # Check if a custom stall was created or customized
-    is_configured = bool(stall and owner)
-    stall_data = _stall_to_dict(stall) if stall else None
-    return {
-        "is_configured": is_configured,
-        "isConfigured": is_configured,
-        "stall": stall_data,
-        "has_owner": bool(owner),
-        "hasOwner": bool(owner)
-    }
+    configured = any(db.query(model.id).first() for model in (AdminUser, Stall, Booking))
+    owner = db.query(AdminUser.id).filter_by(role="owner").first() is not None
+    return {"isConfigured": configured, "is_configured": configured,
+            "hasOwner": owner, "has_owner": owner}
 
-def init_first_time_setup(db: Session, data: dict) -> dict:
-    stall_req = data.get("stall", {})
-    owner_req = data.get("owner", {})
-    
-    # 1. Create or Update Primary Stall
-    stall = db.query(Stall).first()
-    stall_name = (stall_req.get("stall_name") or stall_req.get("stallName") or "सदिच्छा कला केंद्र").strip()
-    stall_number = (stall_req.get("stall_number") or stall_req.get("stallNumber") or "स्टॉल क्र.१०").strip()
-    location_address = (stall_req.get("location_address") or stall_req.get("locationAddress") or "").strip()
-    contact_phone = (stall_req.get("contact_phone") or stall_req.get("contactPhone") or "").strip()
-    contact_email = (stall_req.get("contact_email") or stall_req.get("contactEmail") or "").strip()
-    logo_url = (stall_req.get("logo_url") or stall_req.get("logoUrl") or "").strip()
 
-    if stall:
-        stall.stall_name = stall_name
-        stall.stall_number = stall_number
-        stall.location_address = location_address
-        stall.contact_phone = contact_phone
-        stall.contact_email = contact_email
-        stall.logo_url = logo_url
-        stall.is_active = True
-    else:
-        stall = Stall(
-            stall_code="STALL-001",
-            stall_name=stall_name,
-            stall_number=stall_number,
-            location_address=location_address,
-            contact_phone=contact_phone,
-            contact_email=contact_email,
-            logo_url=logo_url,
-            is_active=True
-        )
-        db.add(stall)
-    db.commit()
-    db.refresh(stall)
-
-    # 2. Create Owner Account
-    username = (owner_req.get("username") or "").strip()
-    password = owner_req.get("password") or ""
-    display_name = (owner_req.get("display_name") or owner_req.get("displayName") or username).strip()
-
-    if not username or not password:
-        return {"success": False, "message": "युझरनेम आणि पासवर्ड आवश्यक आहेत."}
-
-    user = db.query(AdminUser).filter(AdminUser.username == username).first()
-    if user:
-        user.hashed_password = get_password_hash(password)
-        user.display_name = display_name
-        user.stall_id = stall.id
-        user.is_active = True
-    else:
-        user = AdminUser(
-            username=username,
-            hashed_password=get_password_hash(password),
-            display_name=display_name,
-            role="owner",
-            stall_id=stall.id,
-            is_active=True
-        )
-        db.add(user)
-    
-    # Associate all unassigned records to this stall
+def init_first_time_setup(db, data):
+    from sqlalchemy.exc import IntegrityError
+    if get_setup_status(db)["isConfigured"]:
+        raise HTTPException(409, "Setup already completed")
+    owner = data.owner
+    if not owner.username.strip():
+        raise HTTPException(422, "Username required")
+    stall = Stall(stall_code="STALL-001", **stall_fields(data.stall))
     try:
-        db.query(Booking).filter(Booking.stall_id == None).update({Booking.stall_id: stall.id}, synchronize_session=False)
-        db.query(AdminUser).filter(AdminUser.stall_id == None).update({AdminUser.stall_id: stall.id}, synchronize_session=False)
-    except Exception:
-        pass
-        
-    db.commit()
-    db.refresh(user)
+        db.add(stall)
+        db.flush()  # Unique stall code serializes simultaneous setup requests.
+        user = AdminUser(username=owner.username.strip(), hashed_password=get_password_hash(owner.password),
+                         display_name=owner.displayName or owner.display_name or owner.username,
+                         role="superadmin", stall_id=stall.id, is_active=True)
+        db.add(user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Setup already completed")
+    return {"success": True, "access_token": user_token(user), "token_type": "bearer",
+            "user": _admin_to_dict(user), "stall": _stall_to_dict(stall)}
 
-    # Create access token for instant login
-    access_token = create_access_token(data={"sub": user.username, "role": user.role, "id": user.id})
-
-    return {
-        "success": True,
-        "message": "स्टॉल आणि मालक खाते यशस्वीरीत्या सेट झाले!",
-        "access_token": access_token,
-        "token_type": "bearer",
-        "user": _admin_to_dict(user),
-        "stall": _stall_to_dict(stall)
-    }
 
 def _admin_to_dict(user: AdminUser) -> dict:
     created = user.created_at.strftime("%Y-%m-%d %H:%M:%S") if getattr(user, 'created_at', None) else ""
     return {
         "id": user.id,
+        "stallId": user.stall_id,
         "username": user.username,
         "role": user.role or "owner",
         "displayName": user.display_name or user.username,
@@ -261,44 +113,38 @@ def _admin_to_dict(user: AdminUser) -> dict:
         "created_at": created
     }
 
-def create_admin_user(db: Session, data: CreateOwnerRequest) -> dict:
-    display_name = data.display_name or data.displayName or data.username
-    user = AdminUser(
-        username=data.username,
-        hashed_password=get_password_hash(data.password),
-        display_name=display_name,
-        role=data.role or "owner"
-    )
-    db.add(user)
+TEAM_ROLES = ("owner", "stall_admin")
+
+
+def check_team_role(actor, role):
+    if actor.role not in ("stall_admin", "superadmin") or role not in TEAM_ROLES or (role == "stall_admin" and actor.role != "superadmin"):
+        raise HTTPException(403, "Only the platform administrator can appoint stall admins")
+
+
+def new_member(db, stall_id, username, display_name, password, role):
+    username = username.strip().lower()
+    if not username or db.query(AdminUser.id).filter(func.lower(AdminUser.username) == username).first():
+        raise HTTPException(409, "Choose another username")
+    member = AdminUser(username=username, stall_id=stall_id, hashed_password=get_password_hash(password),
+                       display_name=(display_name or "").strip() or username, role=role, is_active=True)
+    db.add(member)
+    return member
+
+
+def create_admin_user(db: Session, data: CreateOwnerRequest, actor: AdminUser) -> dict:
+    check_team_role(actor, data.role)
+    user = new_member(db, db.info["stall_id"], data.username, data.display_name or data.displayName,
+                      data.password, data.role)
+    log(db, "CREATE_ACCOUNT", user.username + " · " + user.role)
     db.commit()
-    db.refresh(user)
     return _admin_to_dict(user)
 
-def register_owner(db: Session, data: RegisterOwnerRequest) -> dict:
-    existing = db.query(AdminUser).filter(AdminUser.username == data.username.strip()).first()
-    if existing:
-        return {"success": False, "message": f"युझरनेम '{data.username}' आधीच नोंदणीकृत आहे. कृपया लॉगिन करा किंवा दुसरे युझरनेम टाका."}
-    
-    display_name = (data.display_name or data.displayName or data.username).strip()
-    user = AdminUser(
-        username=data.username.strip(),
-        hashed_password=get_password_hash(data.password),
-        display_name=display_name,
-        role="owner",
-        is_active=True
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return {"success": True, "message": f"मालक खाते '{display_name}' यशस्वीरीत्या तयार झाले! आता लॉगिन करा.", "user": _admin_to_dict(user)}
 
-def create_stall(db: Session, data: CreateStallRequest) -> dict:
-    stall_name = (data.stall_name or data.stallName or "सदिच्छा कला केंद्र").strip()
-    count = db.query(Stall).count() + 1
-    stall_code = (data.stall_code or data.stallCode or f"STALL-{count:03d}").strip()
-    
-    stall = Stall(
-        stall_code=stall_code,
+def stall_fields(data):
+    stall_name = (data.stall_name or data.stallName or "").strip()
+    if not stall_name:
+        raise HTTPException(422, "Stall name required")
+    return dict(
         stall_name=stall_name,
         stall_number=(data.stall_number or data.stallNumber or "स्टॉल क्र.१०").strip(),
         location_address=(data.location_address or data.locationAddress or "").strip(),
@@ -307,14 +153,45 @@ def create_stall(db: Session, data: CreateStallRequest) -> dict:
         logo_url=(data.logo_url or data.logoUrl or "").strip(),
         is_active=True
     )
+
+
+def create_stall(db: Session, data: ProvisionStallRequest) -> dict:
+    code = (data.stall_code or data.stallCode or "").strip().upper()
+    if not code:
+        existing = {value.upper() for value, in db.query(Stall.stall_code) if value}
+        number = len(existing) + 1
+        while f"STALL-{number:03d}" in existing:
+            number += 1
+        code = f"STALL-{number:03d}"
+    if not code or db.query(Stall.id).filter(func.upper(Stall.stall_code) == code).first():
+        raise HTTPException(409, "Choose another stall code")
+    stall = Stall(stall_code=code, **stall_fields(data))
     db.add(stall)
+    db.flush()
+    admin = data.admin
+    new_member(db, stall.id, admin.username, admin.displayName, admin.password, "stall_admin")
+    log(db, "CREATE_STALL", stall.stall_name + " · " + admin.username, stall.id)
     db.commit()
-    db.refresh(stall)
-    return {"success": True, "message": f"नवीन स्टॉल '{stall_name}' यशस्वीरीत्या तयार झाला!", "stall": _stall_to_dict(stall)}
+    return {"success": True, "message": f"स्टॉल व प्रशासक खाते तयार झाले • {stall.stall_name}",
+            "stall": _stall_to_dict(stall)}
+
 
 def get_all_stalls(db: Session) -> list:
-    stalls = db.query(Stall).all()
-    return [_stall_to_dict(s) for s in stalls]
+    # Platform view. Only the superadmin route calls this unscoped directory.
+    directory = {s.id: dict(_stall_to_dict(s), admins=[], activeUsers=0, totalUsers=0)
+                 for s in db.query(Stall).order_by(Stall.id)}
+    users = db.query(AdminUser).filter(AdminUser.role.in_(TEAM_ROLES)).order_by(AdminUser.id)
+    for u in users:
+        stall = directory.get(u.stall_id)
+        if stall:
+            stall["totalUsers"] += 1
+            if u.is_active:
+                stall["activeUsers"] += 1
+                if u.role == "stall_admin":
+                    stall["admins"].append({"id": u.id, "username": u.username,
+                                            "displayName": u.display_name or u.username})
+    return list(directory.values())
+
 
 def get_stall_by_id(db: Session, stall_id: int) -> dict | None:
     stall = db.query(Stall).filter(Stall.id == stall_id).first()
@@ -325,162 +202,110 @@ def update_stall(db: Session, stall_id: int, data: UpdateStallRequest) -> dict:
     if not stall:
         return {"success": False, "message": "स्टॉल सापडला नाही"}
     
-    if data.stall_name or data.stallName:
-        stall.stall_name = (data.stall_name or data.stallName).strip()
+    if data.stall_name is not None or data.stallName is not None:
+        name = (data.stall_name or data.stallName or "").strip()
+        if not name:
+            raise HTTPException(422, "Stall name required")
+        stall.stall_name = name
     if data.stall_number or data.stallNumber:
         stall.stall_number = (data.stall_number or data.stallNumber).strip()
     if data.location_address or data.locationAddress:
         stall.location_address = (data.location_address or data.locationAddress).strip()
     if data.contact_phone or data.contactPhone:
         stall.contact_phone = (data.contact_phone or data.contactPhone).strip()
-    if data.contact_email or data.contactEmail:
-        stall.contact_email = (data.contact_email or data.contactEmail).strip()
+    if data.contact_email is not None or data.contactEmail is not None:
+        stall.contact_email = (data.contact_email or data.contactEmail or "").strip()
     if data.logo_url or data.logoUrl:
         stall.logo_url = (data.logo_url or data.logoUrl).strip()
     if data.is_active is not None or data.isActive is not None:
         stall.is_active = bool(data.is_active if data.is_active is not None else data.isActive)
 
+    log(db, "UPDATE_STALL", stall.stall_name, stall.id)
     db.commit()
     db.refresh(stall)
     return {"success": True, "message": "स्टॉलची माहिती अपडेट झाली!", "stall": _stall_to_dict(stall)}
 
 def get_all_owners(db: Session) -> list:
-    users = db.query(AdminUser).all()
+    users = stall_rows(db, AdminUser).filter(AdminUser.role.in_(TEAM_ROLES)).order_by(AdminUser.id)
     return [_admin_to_dict(u) for u in users]
 
-def get_active_owner_names(db: Session) -> list:
-    """Return list of active owner display names for booking forms and PDF checkboxes (strictly excludes superadmin/admin)."""
-    users = db.query(AdminUser).filter(
-        AdminUser.is_active == True,
-        AdminUser.role == "owner",
-        AdminUser.username != "admin"
-    ).all()
-    return [u.display_name or u.username for u in users if u.role != "superadmin" and u.username != "admin"]
 
-def update_owner(db: Session, owner_id: int, data: UpdateOwnerRequest) -> dict | None:
-    user = db.query(AdminUser).filter(AdminUser.id == owner_id).first()
+def get_active_owner_names(db: Session) -> list:
+    users = stall_rows(db, AdminUser).filter(AdminUser.role.in_(TEAM_ROLES), AdminUser.is_active.is_(True))
+    return [u.display_name or u.username for u in users.order_by(AdminUser.id)]
+
+
+def update_owner(db: Session, owner_id: int, data: UpdateOwnerRequest, actor: AdminUser) -> dict | None:
+    from app.services.operations import lock_stall
+    lock_stall(db)
+    # Re-read after the stall lock so concurrent edits cannot remove both admins.
+    user = stall_rows(db, AdminUser).filter(AdminUser.role.in_(TEAM_ROLES),
+                                            AdminUser.id == owner_id).populate_existing().first()
     if not user:
         return None
-    
+    check_team_role(actor, user.role)
+    role = user.role if data.role is None else data.role
+    check_team_role(actor, role)
+    if data.stallId is not None and data.stallId != user.stall_id:
+        if actor.role != "superadmin" or role != "owner" or user.role != "owner":
+            raise HTTPException(403, "Only the platform administrator can transfer staff accounts")
+        target = db.get(Stall, data.stallId)
+        if not target or not target.is_active:
+            raise HTTPException(409, "Choose an active destination stall")
+        if not data.password or verify_password(data.password, user.hashed_password):
+            raise HTTPException(422, "Set a new password for the transferred employee")
+        user.stall_id = target.id
+    active = data.is_active if data.is_active is not None else data.isActive
+    active = user.is_active if active is None else active
+    if user.role == "stall_admin" and user.is_active and (role != "stall_admin" or not active):
+        other = stall_rows(db, AdminUser).filter(AdminUser.id != user.id, AdminUser.role == "stall_admin",
+                                                 AdminUser.is_active.is_(True)).first()
+        if not other:
+            raise HTTPException(409, "Appoint another active stall admin first")
     name = data.display_name if data.display_name is not None else data.displayName
     if name is not None:
-        user.display_name = name.strip()
-        
-    active = data.is_active if data.is_active is not None else data.isActive
-    if active is not None:
-        user.is_active = bool(active)
-        
-    if data.role is not None:
-        user.role = data.role
-
-    if getattr(data, 'password', None) and data.password.strip():
-        user.hashed_password = get_password_hash(data.password.strip())
-
+        user.display_name = name.strip() or user.username
+    user.is_active = active
+    user.role = role
+    if data.password:
+        user.hashed_password = get_password_hash(data.password)
+        log(db, "PASSWORD_RESET", user.username)
+    log(db, "UPDATE_ACCOUNT", f"{user.username} · {role} · active={active} · stall={user.stall_id}")
     db.commit()
-    db.refresh(user)
     return _admin_to_dict(user)
 
-def delete_owner(db: Session, owner_id: int) -> bool:
-    user = db.query(AdminUser).filter(AdminUser.id == owner_id).first()
-    if not user:
-        return False
-    user.is_active = False
-    db.commit()
-    return True
 
 def change_password(db: Session, admin: AdminUser, current_pw: str, new_pw: str) -> bool:
     if not verify_password(current_pw, admin.hashed_password):
         return False
     admin.hashed_password = get_password_hash(new_pw)
+    log(db, "PASSWORD_CHANGE", admin.username)
     db.commit()
     return True
 
-def get_booking_stats(db: Session) -> dict:
-    total_bookings = db.query(Booking).count()
-    booked_count = db.query(Booking).filter(Booking.booking_status == "BOOKED").count()
-    paid_count = db.query(Booking).filter(Booking.booking_status == "PAID").count()
-    cancelled_count = db.query(Booking).filter(Booking.booking_status == "CANCELLED").count()
-    
-    # Business value = only active (non-cancelled) bookings
-    active_bookings = db.query(Booking).filter(Booking.booking_status != "CANCELLED").all()
-    total_business_value = sum(float(b.total_amount or 0) for b in active_bookings)
-    
-    # Revenue includes ALL bookings (including cancelled) — no refund policy
-    all_bookings = db.query(Booking).all()
-    
-    total_cash = 0.0
-    total_upi = 0.0
-    total_pending_balance = 0.0
-    
-    owner_map = {}
-    def get_owner_entry(name):
-        clean = name.strip() if name else "इतर"
-        if clean not in owner_map:
-            owner_map[clean] = {"name": clean, "count": 0, "cash": 0.0, "upi": 0.0, "total": 0.0}
-        return owner_map[clean]
+def get_booking_stats(db: Session, day=None) -> dict:
+    from app.services.ledger import summarize
+    return summarize(stall_rows(db, Booking).all(), day)
 
-    for b in all_bookings:
-        adv = float(b.advance_amount or 0)  # Total received (includes all partial deposits)
-        bal = float(b.balance_amount or 0)   # Current remaining balance
-        pay_mode = (b.payment_mode or "").upper()
-        owner = b.booked_by_owner or "इतर"
-
-        # Pending balance only for BOOKED bookings (not PAID, not CANCELLED)
-        if b.booking_status == "BOOKED":
-            total_pending_balance += bal
-
-        # Revenue: advance_amount from ALL bookings counts as received
-        # (cancelled bookings keep their advance — no refund)
-        o_entry = get_owner_entry(owner)
-        o_entry["count"] += 1
-        if "कॅश" in pay_mode or "CASH" in pay_mode:
-            total_cash += adv
-            o_entry["cash"] += adv
-        else:
-            total_upi += adv
-            o_entry["upi"] += adv
-
-    for o in owner_map.values():
-        o["total"] = o["cash"] + o["upi"]
-
-    total_received = total_cash + total_upi
-    owner_stats = list(owner_map.values())
-
-    return {
-        "total_bookings": total_bookings,
-        "booked_count": booked_count,
-        "paid_count": paid_count,
-        "cancelled_count": cancelled_count,
-        "total_business_value": total_business_value,
-        "total_received": total_received,
-        "total_revenue": total_received,
-        "total_cash_received": total_cash,
-        "cash_received": total_cash,
-        "total_upi_received": total_upi,
-        "upi_received": total_upi,
-        "total_pending_balance": total_pending_balance,
-        "pending_balance": total_pending_balance,
-        "owner_stats": owner_stats
-    }
 
 def export_bookings_csv(db: Session) -> str:
-    bookings = db.query(Booking).all()
+    bookings = stall_rows(db, Booking).all()
     output = io.StringIO()
     writer = csv.writer(output)
     
     headers = [
         "ID", "Booking ID", "Date", "Customer Name", "Mobile", "Email",
-        "Statue No", "Total Amount", "Advance", "Balance", "Payment Mode",
+        "Statue No", "Total Amount", "Net Received", "Balance", "Initial Payment Mode",
         "Booked By", "Status", "Final Pay Date", "Final Pay Mode",
-        "Final Pay Owner", "Cancel Reason", "Cancel Owner", "Created At"
+        "Final Pay Owner", "Cancel Reason", "Cancel Owner", "Created At", "Season", "Fulfillment", "Method", "Recipient", "Completed UTC", "Completed By"
     ]
     writer.writerow(headers)
     
     for b in bookings:
         writer.writerow([
             b.id, b.booking_id, b.booking_date, b.customer_name, b.mobile_number, b.email_id,
-            b.statue_number, b.total_amount, b.advance_amount, b.balance_amount, b.payment_mode,
+            b.statue_number, b.total_amount, b.advance_amount, 0 if b.booking_status == "CANCELLED" else b.balance_amount, b.payment_mode,
             b.booked_by_owner, b.booking_status, b.final_payment_date, b.final_payment_mode,
-            b.final_payment_owner, b.cancellation_reason, b.cancellation_owner, b.created_timestamp
+            b.final_payment_owner, b.cancellation_reason, b.cancellation_owner, b.created_timestamp, b.season, b.fulfillment, b.handover_method, b.recipient, b.completed_at, b.completed_by
         ])
     return output.getvalue()

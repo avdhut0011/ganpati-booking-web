@@ -1,8 +1,10 @@
+from app.services import ledger
 import os
 import json
 import urllib.request
 import urllib.error
 from datetime import datetime
+from app.database import stall_rows
 from sqlalchemy.orm import Session
 from app.models.booking import Booking
 from app.models.stall import Stall
@@ -55,63 +57,16 @@ def call_gemini_api(prompt: str, api_key: str = None) -> str | None:
 
 def get_stall_metrics_snapshot(db: Session) -> dict:
     """Gather live data metrics for AI analysis."""
-    stall = db.query(Stall).first()
+    stall = db.get(Stall, db.info["stall_id"])
     stall_name = stall.stall_name if stall else "सदिच्छा कला केंद्र"
     stall_number = stall.stall_number if stall else "स्टॉल क्र.१०"
 
-    all_bookings = db.query(Booking).all()
-    total_bookings = len(all_bookings)
-    booked_count = sum(1 for b in all_bookings if b.booking_status == "BOOKED")
-    paid_count = sum(1 for b in all_bookings if b.booking_status == "PAID")
-    cancelled_count = sum(1 for b in all_bookings if b.booking_status == "CANCELLED")
-
+    all_bookings = stall_rows(db, Booking).all()
+    stats = ledger.summarize(all_bookings)
     active_bookings = [b for b in all_bookings if b.booking_status != "CANCELLED"]
-    total_business_value = sum(float(b.total_amount or 0) for b in active_bookings)
-
-    total_cash = 0.0
-    total_upi = 0.0
-    total_pending = 0.0
-    owner_map = {}
-
-    today_str = datetime.now().strftime("%d/%m/%Y")
-    today_bookings_count = 0
-    today_cash = 0.0
-    today_upi = 0.0
-
-    for b in all_bookings:
-        adv = float(b.advance_amount or 0)
-        bal = float(b.balance_amount or 0)
-        mode = (b.payment_mode or "").upper()
-        owner = b.booked_by_owner or "इतर"
-
-        if b.booking_status == "BOOKED":
-            total_pending += bal
-
-        if "कॅश" in mode or "CASH" in mode:
-            total_cash += adv
-        else:
-            total_upi += adv
-
-        if owner not in owner_map:
-            owner_map[owner] = {"name": owner, "count": 0, "cash": 0.0, "upi": 0.0, "total": 0.0}
-        owner_map[owner]["count"] += 1
-        if "कॅश" in mode or "CASH" in mode:
-            owner_map[owner]["cash"] += adv
-        else:
-            owner_map[owner]["upi"] += adv
-        owner_map[owner]["total"] += adv
-
-        # Today's check
-        b_date = b.booking_date or ""
-        if b_date == today_str:
-            today_bookings_count += 1
-            if "कॅश" in mode or "CASH" in mode:
-                today_cash += adv
-            else:
-                today_upi += adv
-
-    total_received = total_cash + total_upi
-    collection_rate = (total_received / total_business_value * 100) if total_business_value > 0 else 0
+    business = stats["total_business_value"]
+    rate = stats["active_received"] / business * 100 if business else 0
+    day = stats["daily"]
 
     # Top 5 pending customers
     pending_customers = sorted(
@@ -137,25 +92,22 @@ def get_stall_metrics_snapshot(db: Session) -> dict:
     return {
         "stallName": stall_name,
         "stallNumber": stall_number,
-        "totalBookings": total_bookings,
-        "bookedCount": booked_count,
-        "paidCount": paid_count,
-        "cancelledCount": cancelled_count,
-        "totalBusinessValue": total_business_value,
-        "totalReceived": total_received,
-        "totalCash": total_cash,
-        "totalUpi": total_upi,
-        "totalPending": total_pending,
-        "collectionRate": round(collection_rate, 1),
-        "ownerStats": list(owner_map.values()),
-        "topPending": top_pending,
-        "todayBookings": today_bookings_count,
-        "todayCash": today_cash,
-        "todayUpi": today_upi,
-        "todayTotal": today_cash + today_upi
+        "totalBookings": stats["total_bookings"], "bookedCount": stats["booked_count"],
+        "paidCount": stats["paid_count"], "cancelledCount": stats["cancelled_count"],
+        "totalBusinessValue": business, "activeReceived": stats["active_received"],
+        "totalReceived": stats["total_received"], "totalCash": stats["total_cash_received"],
+        "totalUpi": stats["total_upi_received"], "totalBank": stats["total_bank_received"],
+        "opening": stats["opening"], "refunds": stats["refunds"], "retained": stats["retained"],
+        "totalPending": stats["total_pending_balance"],
+        "collectionRate": round(rate, 1), "ownerStats": stats["owner_stats"],
+        "topPending": top_pending, "todayBookings": stats["today_count"],
+        "todayCash": day["cash"], "todayUpi": day["upi"], "todayBank": day["bank"],
+        "todayTotal": day["total"], "todayOwners": day["owners"],
+        "todayGross": day["gross"], "todayRefunds": day["refunds"]
     }
 
-def generate_ai_business_insights(db: Session) -> dict:
+
+def generate_ai_business_insights(db: Session, language: str = "mr") -> dict:
     """Generate comprehensive AI business insights with Gemini or Statistical Fallback."""
     metrics = get_stall_metrics_snapshot(db)
     api_key = get_gemini_api_key()
@@ -189,13 +141,14 @@ def generate_ai_business_insights(db: Session) -> dict:
 खालील स्टॉल डेटाचा वापर करून मालकांना समजेल अशा शुद्ध व प्रेरणादायी मराठी भाषेत अंतर्दृष्टी (Business Insights) द्या.
 
 [स्टॉल डेटा]:
-- एकूण व्यवसाय: ₹{metrics["totalBusinessValue"]:,.0f}
-- एकूण जमा: ₹{metrics["totalReceived"]:,.0f} (रोख: ₹{metrics["totalCash"]:,.0f}, UPI: ₹{metrics["totalUpi"]:,.0f})
-- शिल्लक बाकी रक्कम: ₹{metrics["totalPending"]:,.0f}
+- एकूण व्यवसाय: ₹{metrics["totalBusinessValue"]:,.2f}
+- एकूण जमा: ₹{metrics["totalReceived"]:,.2f} (रोख: ₹{metrics["totalCash"]:,.2f}, UPI: ₹{metrics["totalUpi"]:,.2f})
+- शिल्लक बाकी रक्कम: ₹{metrics["totalPending"]:,.2f}
 - बुकिंग स्थिती: एकूण {metrics["totalBookings"]} (पूर्ण जमा: {metrics["paidCount"]}, चालू: {metrics["bookedCount"]}, रद्द: {metrics["cancelledCount"]})
-- कलेक्शन दर: {metrics["collectionRate"]}%
+- Bank: {metrics["totalBank"]}, जुनी जमा: {metrics["opening"]}, परतावा: {metrics["refunds"]}, रद्द बुकिंगवर ठेवलेली रक्कम: {metrics["retained"]}
+- चालू व्यवसायाचा कलेक्शन दर: {metrics["collectionRate"]}%
 - मालक कामगिरी: {metrics["ownerStats"]}
-- आजचे संकलन: ₹{metrics["todayTotal"]:,.0f} (बुकिंग्ज: {metrics["todayBookings"]})
+- आजचे संकलन: ₹{metrics["todayTotal"]:,.2f} (बुकिंग्ज: {metrics["todayBookings"]})
 
 कृपया खालील JSON फॉरमॅटमध्येच उत्तर द्या, इतर कोणताही मजकूर लिहू नका:
 {{
@@ -211,6 +164,8 @@ def generate_ai_business_insights(db: Session) -> dict:
   ]
 }}
 """
+        if language == "en":
+            prompt = "You are a business advisor. Respond only in English. Use the provided metrics accurately. " +                 "Return JSON with executiveSummary (string), highlights (list of strings), and recommendations (list of strings). Data: " + json.dumps(metrics, ensure_ascii=False)
         raw_res = call_gemini_api(prompt, api_key)
         if raw_res:
             try:
@@ -218,41 +173,62 @@ def generate_ai_business_insights(db: Session) -> dict:
                 parsed = json.loads(clean_json)
                 ai_generated_summary = parsed.get("executiveSummary")
                 ai_generated_highlights = parsed.get("highlights")
-                is_gemini = True
+                is_gemini = bool(ai_generated_summary and ai_generated_highlights)
             except Exception as e:
                 print(f"[JSON Parse Error from Gemini] {e}")
 
     # Fallback to Statistical Template if Gemini was unavailable or errored
-    if not ai_generated_summary:
-        cash_pct = round((metrics["totalCash"] / metrics["totalReceived"] * 100), 1) if metrics["totalReceived"] > 0 else 0
-        upi_pct = round(100 - cash_pct, 1)
+    if not is_gemini:
         ai_generated_summary = (
-            f"{metrics['stallName']} मध्ये सध्या एकूण ₹{metrics['totalBusinessValue']:,.0f} चा व्यवसाय नोंदवला गेला असून "
-            f"₹{metrics['totalReceived']:,.0f} ({metrics['collectionRate']}%) रक्कम यशस्वीरीत्या संकलित झाली आहे. "
-            f"उर्वरित ₹{metrics['totalPending']:,.0f} बाकी वसुलीसाठी नियोजन आवश्यक आहे."
+            f"{metrics['stallName']} मध्ये सध्या एकूण ₹{metrics['totalBusinessValue']:,.2f} चा व्यवसाय नोंदवला गेला असून "
+            f"₹{metrics['activeReceived']:,.2f} ({metrics['collectionRate']}%) रक्कम यशस्वीरीत्या संकलित झाली आहे. "
+            f"उर्वरित ₹{metrics['totalPending']:,.2f} बाकी वसुलीसाठी नियोजन आवश्यक आहे."
         )
         ai_generated_highlights = [
-            f"💳 पेमेंट प्रकार: {cash_pct}% रोख (Cash) व {upi_pct}% UPI द्वारे संकलन झाले आहे.",
-            f"⏳ बाकी रक्कम: एकूण ₹{metrics['totalPending']:,.0f} येणे बाकी आहे. टॉप {len(metrics['topPending'])} ग्राहकांकडे मोठी रक्कम थकीत आहे.",
+            f"💳 निव्वळ जमा: रोख ₹{metrics['totalCash']:,.2f}, UPI ₹{metrics['totalUpi']:,.2f}, बँक ₹{metrics['totalBank']:,.2f}, जुनी जमा ₹{metrics['opening']:,.2f}.",
+            f"⏳ बाकी रक्कम: एकूण ₹{metrics['totalPending']:,.2f} येणे बाकी आहे. टॉप {len(metrics['topPending'])} ग्राहकांकडे मोठी रक्कम थकीत आहे.",
             f"👥 बुकिंग्स: एकूण {metrics['totalBookings']} मूर्तींपैकी {metrics['paidCount']} पूर्ण जमा व {metrics['bookedCount']} अद्याप चालू आहेत."
         ]
 
-    # Pre-formatted Marathi WhatsApp Daily Report
+    if language == "en":
+        health_label = ("Excellent · strong collections" if cr >= 80 else
+                        "Good · normal collections" if cr >= 60 else
+                        "Moderate · improve collections" if cr >= 40 else "Attention · low advances")
+        if not is_gemini or not ai_generated_summary:
+            ai_generated_summary = (
+                f"{metrics['stallName']} recorded business worth ₹{metrics['totalBusinessValue']:,.2f}. "
+                f"₹{metrics['activeReceived']:,.2f} ({metrics['collectionRate']}%) has been collected from active bookings. "
+                f"Plan collection of the remaining ₹{metrics['totalPending']:,.2f}."
+            )
+            ai_generated_highlights = [
+                f"Net receipts: Cash ₹{metrics['totalCash']:,.2f}, UPI ₹{metrics['totalUpi']:,.2f}, Bank ₹{metrics['totalBank']:,.2f}, opening balance ₹{metrics['opening']:,.2f}.",
+                f"Outstanding: ₹{metrics['totalPending']:,.2f}, including outstanding balances for the top {len(metrics['topPending'])} customers.",
+                f"Bookings: {metrics['totalBookings']} total, {metrics['paidCount']} fully paid, {metrics['bookedCount']} open."
+            ]
+
+    # Pre-formatted daily report
     daily_report_whatsapp = (
         f"🌺 *{metrics['stallName']} - दैनिक व्यवसाय अहवाल* 🌺\n"
-        f"📅 दिनांक: {datetime.now().strftime('%d/%m/%Y %I:%M %p')}\n\n"
-        f"📊 *व्यवसाय सारांश:*\n"
-        f"• एकूण बुकिंग्ज: *{metrics['totalBookings']}*\n"
-        f"• एकूण व्यवसाय: *₹{metrics['totalBusinessValue']:,.0f}*\n"
-        f"• एकूण जमा रक्कम: *₹{metrics['totalReceived']:,.0f}* ({metrics['collectionRate']}%)\n"
-        f"  - 💵 रोख (Cash): ₹{metrics['totalCash']:,.0f}\n"
-        f"  - 📱 ऑनलाईन (UPI): ₹{metrics['totalUpi']:,.0f}\n"
-        f"• ⚠️ बाकी येणे: *₹{metrics['totalPending']:,.0f}*\n\n"
-        f"👥 *सह-मालक संकलन तपशील:*\n"
+        f"📅 {ledger.today().strftime('%d/%m/%Y')} IST • नवीन बुकिंग्ज {metrics['todayBookings']}\n"
+        f"जमा ₹{metrics['todayGross']:,.2f} − परतावे ₹{metrics['todayRefunds']:,.2f}\n"
+        f"निव्वळ जमा *₹{metrics['todayTotal']:,.2f}*\n"
+        f"रोख ₹{metrics['todayCash']:,.2f} • UPI ₹{metrics['todayUpi']:,.2f} • बँक ₹{metrics['todayBank']:,.2f}\n"
+        f"सर्व सक्रिय बुकिंग्जची बाकी ₹{metrics['totalPending']:,.2f}\n\n"
+        f"👥 *आजचे मालकनिहाय संकलन*\n"
     )
-    for o in metrics["ownerStats"]:
-        daily_report_whatsapp += f"• *{o['name']}*: {o['count']} बुकिंग्ज | जमा: ₹{o['total']:,.0f}\n"
-    daily_report_whatsapp += "\n🚩 *॥ गणपती बाप्पा मोरया ॥* 🚩"
+    if language == "en":
+        daily_report_whatsapp = (
+            f"🌺 *{metrics['stallName']} - Daily business report* 🌺\n"
+            f"📅 {ledger.today().strftime('%d/%m/%Y')} IST • New bookings {metrics['todayBookings']}\n"
+            f"Received ₹{metrics['todayGross']:,.2f} − refunds ₹{metrics['todayRefunds']:,.2f}\n"
+            f"Net received *₹{metrics['todayTotal']:,.2f}*\n"
+            f"Cash ₹{metrics['todayCash']:,.2f} • UPI ₹{metrics['todayUpi']:,.2f} • Bank ₹{metrics['todayBank']:,.2f}\n"
+            f"Outstanding on all active bookings ₹{metrics['totalPending']:,.2f}\n\n"
+            f"👥 *Today's employee collections*\n"
+        )
+    for o in metrics["todayOwners"]:
+        daily_report_whatsapp += f"• *{o['name']}* ₹{o['total']:,.2f}\n"
+    daily_report_whatsapp += "\n🚩 *Ganpati Bappa Morya* 🚩" if language == "en" else "\n🚩 *॥ गणपती बाप्पा मोरया ॥* 🚩"
 
     return {
         "success": True,
@@ -267,16 +243,16 @@ def generate_ai_business_insights(db: Session) -> dict:
         "topPending": metrics["topPending"]
     }
 
-def ask_ai_query(db: Session, query: str) -> dict:
+def ask_ai_query(db: Session, query: str, language: str = "mr") -> dict:
     """Answer natural language queries from owners in Marathi, English, and Minglish (Roman Marathi)."""
     metrics = get_stall_metrics_snapshot(db)
     api_key = get_gemini_api_key()
     q_clean = (query or "").strip()
 
     if not q_clean:
-        return {"success": False, "message": "कृपया प्रश्न टाका."}
+        return {"success": False, "message": "Enter a question." if language == "en" else "कृपया प्रश्न टाका."}
 
-    today_str = datetime.now().strftime("%d/%m/%Y")
+    today_str = ledger.today().strftime("%d/%m/%Y")
 
     # If Gemini API key is available, call Gemini with structured multilingual prompt
     if api_key:
@@ -290,17 +266,18 @@ def ask_ai_query(db: Session, query: str) -> dict:
 3. पैशांची आकडेमोड स्पष्टपणे **₹ (रुपये)** चिन्हासह ठळक अक्षरात (bold) लिहा.
 
 [स्टॉल लाइव्ह डेटा ({today_str})]:
-- एकूण व्यवसाय मूल्य (Total Business Value): ₹{metrics["totalBusinessValue"]:,.0f}
-- एकूण जमा रक्कम (Total Received): ₹{metrics["totalReceived"]:,.0f} ({metrics["collectionRate"]}%)
-  • रोख संकलन (Cash): ₹{metrics["totalCash"]:,.0f}
-  • UPI / ऑनलाईन संकलन (Online): ₹{metrics["totalUpi"]:,.0f}
-- शिल्लक बाकी रक्कम (Total Pending): ₹{metrics["totalPending"]:,.0f}
+- एकूण व्यवसाय मूल्य (Total Business Value): ₹{metrics["totalBusinessValue"]:,.2f}
+- एकूण जमा रक्कम (Total Received): ₹{metrics["totalReceived"]:,.2f} (active collection rate {metrics["collectionRate"]}%)
+  • रोख संकलन (Cash): ₹{metrics["totalCash"]:,.2f}
+  • UPI संकलन (Online): ₹{metrics["totalUpi"]:,.2f}
+- शिल्लक बाकी रक्कम (Total Pending): ₹{metrics["totalPending"]:,.2f}
 - एकूण बुकिंग्ज संख्या: {metrics["totalBookings"]} (पूर्ण जमा: {metrics["paidCount"]}, चालू बाकी: {metrics["bookedCount"]}, रद्द: {metrics["cancelledCount"]})
-- आजचे संकलन ({today_str}):
+- Bank: {metrics["totalBank"]}, opening: {metrics["opening"]}, refunds: {metrics["refunds"]}, retained: {metrics["retained"]}
+- आजचे संकलन ({today_str}), Bank: {metrics["todayBank"]}:
   • आजचे बुकिंग्ज: {metrics["todayBookings"]}
-  • आजची रोख (Cash): ₹{metrics["todayCash"]:,.0f}
-  • आजचे UPI: ₹{metrics["todayUpi"]:,.0f}
-  • आजचे एकूण संकलन: ₹{metrics["todayTotal"]:,.0f}
+  • आजची रोख (Cash): ₹{metrics["todayCash"]:,.2f}
+  • आजचे UPI: ₹{metrics["todayUpi"]:,.2f}
+  • आजचे एकूण संकलन: ₹{metrics["todayTotal"]:,.2f}
 - सह-मालक कामगिरी (Owner Performance):
 {json.dumps(metrics["ownerStats"], ensure_ascii=False, indent=2)}
 - टॉप बाकीदार ग्राहक (Top Pending Debtors):
@@ -311,6 +288,12 @@ def ask_ai_query(db: Session, query: str) -> dict:
 
 कृपया वरील डेटाच्या आधारे अचूक, संक्षिप्त आणि परिपूर्ण मराठीत उत्तर द्या:
 """
+        if language == "en":
+            prompt = (
+                "Answer the question in clear English using only the provided stall data. "
+                "Use rupees and concise formatting. Data: " + json.dumps(metrics, ensure_ascii=False)
+                + "\nQuestion: " + q_clean
+            )
         ai_response = call_gemini_api(prompt, api_key)
         if ai_response:
             return {
@@ -345,28 +328,28 @@ def ask_ai_query(db: Session, query: str) -> dict:
     greeting_words = ["hi", "hello", "hey", "namaskar", "namaste", "ram ram", "pranam", "bappa", "morya", "ganpati", "नमस्कार", "राम राम", "प्रणाम", "मोरया", "गणपती"]
     if has_any(greeting_words) and (len(q_norm.split()) <= 3 or not has_any(["sankalan", "jama", "baki", "pending", "owner", "cash", "upi", "booking", "व्यवसाय", "रक्कम", "किती", "kiti", "plan", "strategy"])):
         answer = (
-            f"🚩 **॥ गणपती बाप्पा मोरया ॥** 🚩\n\n"
+            (f"🚩 **Ganpati Bappa Morya** 🚩\n\nHello! I am the AI assistant for **{metrics['stallName']}**.\nAsk about today's collections, outstanding balances, payment methods, recovery plans or team performance." if language == "en" else (f"🚩 **॥ गणपती बाप्पा मोरया ॥** 🚩\n\n"
             f"नमस्कार! मी **{metrics['stallName']}** चा AI सहाय्यक आहे.\n"
             f"तुम्ही मला आजचे संकलन, शिल्लक बाकी, रोख/UPI तपशील, वसुली नियोजन किंवा मालकांची कामगिरी विचारू शकता.\n"
-            f"💡 *उदा. 'aajche sankalan kiti?', 'पुढील ३ दिवसांची बाकी वसुली रणनीती काय असावी?', 'रोख आणि UPI चे प्रमाण काय आहे?'*"
+            f"💡 *उदा. 'aajche sankalan kiti?', 'पुढील ३ दिवसांची बाकी वसुली रणनीती काय असावी?', 'रोख आणि UPI चे प्रमाण काय आहे?'*"))
         )
 
     # 2. ACTIONABLE RECOVERY STRATEGY & PLANNING (बाकी वसुली रणनीती व नियोजन)
     elif (has_any(["planning", "strategy", "रणनीती", "नियोजन", "plan", "कशी करावी", "कसे करावे", "recovery", "vasuli", "action plan", "३ दिवस", "3 days", "मार्गदर्शन", "सल्ला"])
           and has_any(["baki", "pending", "thakit", "balance", "रक्कम", "वसूल", "वसुली", "amount", "collect", "collection"])):
         top_list = metrics.get("topPending", [])
-        top_debtor_names = ", ".join([f"{c['customerName']} (₹{c['balanceAmount']:,.0f})" for c in top_list[:3]]) if top_list else "सर्व ग्राहक"
+        top_debtor_names = ", ".join([f"{c['customerName']} (₹{c['balanceAmount']:,.2f})" for c in top_list[:3]]) if top_list else ("all customers" if language == "en" else "सर्व ग्राहक")
         
         answer = (
-            f"🎯 **पुढील ३ दिवसांची स्मार्ट बाकी वसुली रणनीती (Action Plan):**\n\n"
-            f"📊 **सद्यस्थिती:** एकूण **₹{metrics['totalPending']:,.0f}** येणे बाकी असून **{metrics['bookedCount']}** ग्राहकांकडे रक्कम थकीत आहे.\n\n"
+            (f"🎯 **Three-day collection plan**\n\nOutstanding: **₹{metrics['totalPending']:,.2f}** across {metrics['bookedCount']} bookings.\n\n**Day 1:** Send reminders to customers with the largest balances ({top_debtor_names}).\n**Day 2:** Ask the responsible employees to follow up by phone and request UPI payment.\n**Day 3:** Prepare receipts, QR codes and cash records before pickup. Hand over idols after full payment." if language == "en" else (f"🎯 **पुढील ३ दिवसांची स्मार्ट बाकी वसुली रणनीती (Action Plan):**\n\n"
+            f"📊 **सद्यस्थिती:** एकूण **₹{metrics['totalPending']:,.2f}** येणे बाकी असून **{metrics['bookedCount']}** ग्राहकांकडे रक्कम थकीत आहे.\n\n"
             f"📌 **१. दिवस १ (डिजिटल आठवण):**\n"
             f"• सर्वाधिक बाकी असणाऱ्या टॉप ग्राहकांना ({top_debtor_names}) डॅशबोर्डवरील **'आठवण पाठवा'** बटणाने त्वरित WhatsApp पेमेंट आठवण मेसेज पाठवा.\n\n"
             f"📌 **२. दिवस २ (मालक वैयक्तिक फॉलो-अप):**\n"
-            f"• ज्या सह-मालकाने बुकिंग घेतले आहे त्यांनी ग्राहकांशी थेट फोनवरून बोलून रक्कम ऑनलाईन (UPI) द्वारे आधीच भरण्याची विनंती करावी.\n\n"
+            f"• ज्या सह-मालकाने बुकिंग घेतले आहे त्यांनी ग्राहकांशी थेट फोनवरून बोलून रक्कम UPI द्वारे आधीच भरण्याची विनंती करावी.\n\n"
             f"📌 **३. दिवस ३ (मूर्ती नेण्याच्या वेळेस वसुली):**\n"
             f"• स्टॉलवर मूर्ती नेण्यासाठी ग्राहक येण्यापूर्वी बिल तयार ठेवा. काऊंटरवर **UPI QR कोड स्टँड** व कॅश हिशोब तयार ठेवून पूर्ण रक्कम (100%) जमा झाल्यानंतरच मूर्ती रवाना करावी.\n\n"
-            f"💡 *अंदाज: या नियोजनामुळे पुढील ३ दिवसांत किमान ७०% ते ८०% बाकी रक्कम सहज वसूल होईल!*"
+            f"💡 *अंदाज: या नियोजनामुळे पुढील ३ दिवसांत किमान ७०% ते ८०% बाकी रक्कम सहज वसूल होईल!*"))
         )
 
     # 3. CASH VS UPI RATIO & COMPARISON (रोख आणि UPI चे प्रमाण / टक्केवारी)
@@ -377,11 +360,11 @@ def ask_ai_query(db: Session, query: str) -> dict:
         upi_pct = round((metrics['totalUpi'] / tot * 100), 1) if tot > 0 else 0
         
         answer = (
-            f"💳 **रोख (Cash) आणि UPI / ऑनलाईन पेमेंट प्रमाण:**\n\n"
-            f"• 💵 **रोख (Cash):** **₹{metrics['totalCash']:,.0f}** ({cash_pct}%)\n"
-            f"• 📱 **UPI / ऑनलाईन:** **₹{metrics['totalUpi']:,.0f}** ({upi_pct}%)\n"
-            f"• 📊 **एकूण संकलित रक्कम:** **₹{tot:,.0f}** (100%)\n\n"
-            f"💡 **निष्कर्ष:** स्टॉलवर सर्वाधिक **{cash_pct}%** संकलन रोख (Cash) द्वारे झाले आहे. ग्राहकांसाठी UPI QR कोड काऊंटरवर अधिक ठळकपणे लावल्यास रोख हाताळणी कमी होईल."
+            (f"💳 **Cash and UPI payment split**\n• Cash: **₹{metrics['totalCash']:,.2f}** ({cash_pct}%)\n• UPI: **₹{metrics['totalUpi']:,.2f}** ({upi_pct}%)\n• Total: **₹{tot:,.2f}**\nBank ₹{metrics['totalBank']:,.2f} • Opening balance ₹{metrics['opening']:,.2f}" if language == "en" else (f"💳 **रोख (Cash) आणि UPI पेमेंट प्रमाण:**\n\n"
+            f"• 💵 **रोख (Cash):** **₹{metrics['totalCash']:,.2f}** ({cash_pct}%)\n"
+            f"• 📱 **UPI:** **₹{metrics['totalUpi']:,.2f}** ({upi_pct}%)\n"
+            f"• 📊 **एकूण संकलित रक्कम:** **₹{tot:,.2f}** (100%)\n\n"
+            f"बँक ₹{metrics['totalBank']:,.2f} • जुनी जमा ₹{metrics['opening']:,.2f}"))
         )
 
     # 4. TOP PENDING CUSTOMERS / WHO OWES MOST / HIGHEST PENDING AMOUNT
@@ -389,21 +372,30 @@ def ask_ai_query(db: Session, query: str) -> dict:
           and has_any(["baki", "pending", "thakit", "balance", "बाकी", "थकीत", "रक्कम", "dues", "dene", "amount"])):
         top_list = metrics.get("topPending", [])
         if not top_list:
-            answer = "🎉 **सध्या कोणत्याही ग्राहकाकडे मोठी बाकी रक्कम शिल्लक नाही!** सर्व पेमेंट पूर्ण झाले आहे."
+            answer = ("No customer has a large outstanding balance." if language == "en" else ("🎉 **सध्या कोणत्याही ग्राहकाकडे मोठी बाकी रक्कम शिल्लक नाही!** सर्व पेमेंट पूर्ण झाले आहे."))
         else:
             first_c = top_list[0]
             lines = [
                 f"⚠️ **सर्वात जास्त बाकी असणारे टॉप {len(top_list)} ग्राहक:**\n",
-                f"🥇 **सर्वाधिक बाकी:** 👤 **{first_c['customerName']}** यांच्याकडे **₹{first_c['balanceAmount']:,.0f}** बाकी शिल्लक आहे (मूर्ती क्र. **{first_c['statueNumber']}** | 📞 `{first_c['mobileNumber']}`).\n",
+                f"🥇 **सर्वाधिक बाकी:** 👤 **{first_c['customerName']}** यांच्याकडे **₹{first_c['balanceAmount']:,.2f}** बाकी शिल्लक आहे (मूर्ती क्र. **{first_c['statueNumber']}** | 📞 `{first_c['mobileNumber']}`).\n",
                 f"📋 **संपूर्ण टॉप बाकी यादी:**"
             ]
             for idx, c in enumerate(top_list, 1):
                 lines.append(
                     f"{idx}. 👤 **{c['customerName']}** (मूर्ती: **{c['statueNumber']}**)\n"
-                    f"   • बाकी: **₹{c['balanceAmount']:,.0f}** (एकूण: ₹{c['totalAmount']:,.0f})\n"
+                    f"   • बाकी: **₹{c['balanceAmount']:,.2f}** (एकूण: ₹{c['totalAmount']:,.2f})\n"
                     f"   • फोन: 📞 `{c['mobileNumber']}` | बुकिंग: {c.get('bookedByOwner', '-')}"
                 )
-            lines.append(f"\n💡 एकूण शिल्लक बाकी: **₹{metrics['totalPending']:,.0f}** आहे ({metrics['bookedCount']} चालू बुकिंग्ज).")
+            lines.append(f"\n💡 एकूण शिल्लक बाकी: **₹{metrics['totalPending']:,.2f}** आहे ({metrics['bookedCount']} चालू बुकिंग्ज).")
+            if language == "en":
+                lines = [f"⚠️ **Top {len(top_list)} outstanding customers:**"]
+                for idx, c in enumerate(top_list, 1):
+                    lines.append(
+                        f"{idx}. **{c['customerName']}** (idol {c['statueNumber']}) · "
+                        f"Outstanding **₹{c['balanceAmount']:,.2f}** · Total ₹{c['totalAmount']:,.2f} · "
+                        f"Phone {c['mobileNumber']} · Booked by {c.get('bookedByOwner', '-')}"
+                    )
+                lines.append(f"Total outstanding: **₹{metrics['totalPending']:,.2f}** ({metrics['bookedCount']} open bookings).")
             answer = "\n".join(lines)
 
     # 5. SPECIFIC OWNER PERFORMANCE (Dynamic Owner Lookup)
@@ -431,96 +423,100 @@ def ask_ai_query(db: Session, query: str) -> dict:
 
         if matched_owner:
             answer = (
-                f"👤 **{matched_owner['name']} यांची कामगिरी:**\n"
+                (f"👤 **{matched_owner['name']} performance:**\n• Bookings: **{matched_owner['count']}**\n• Net received: **₹{matched_owner['total']:,.2f}**\n• Cash: ₹{matched_owner['cash']:,.2f} • UPI: ₹{matched_owner['upi']:,.2f} • Bank: ₹{matched_owner['bank']:,.2f}" if language == "en" else (f"👤 **{matched_owner['name']} यांची कामगिरी:**\n"
                 f"• एकूण बुकिंग्ज: **{matched_owner['count']}**\n"
-                f"• एकूण जमा रक्कम: **₹{matched_owner['total']:,.0f}**\n"
-                f"  - 💵 रोख (Cash): **₹{matched_owner['cash']:,.0f}**\n"
-                f"  - 📱 UPI / ऑनलाईन: **₹{matched_owner['upi']:,.0f}**"
+                f"• एकूण जमा रक्कम: **₹{matched_owner['total']:,.2f}**\n"
+                f"  - 💵 रोख (Cash): **₹{matched_owner['cash']:,.2f}**\n"
+                f"  - 📱 UPI: **₹{matched_owner['upi']:,.2f}** • Bank ₹{matched_owner['bank']:,.2f}"))
             )
         else:
-            answer = "संबंधित मालकाची माहिती उपलब्ध नाही."
+            answer = ("Employee information unavailable." if language == "en" else ("संबंधित मालकाची माहिती उपलब्ध नाही."))
 
     # 6. TODAY'S COLLECTION & PERFORMANCE
     elif has_any(["aaj", "aajche", "aajch", "aajacha", "aajcha", "today", "todays", "today's", "आज", "आजचे", "आजचा", "आजचं"]):
         answer = (
-            f"📅 **आजचा व्यवसाय अहवाल ({today_str}):**\n"
+            (f"📅 **Today's business report ({today_str}):**\n• New bookings: **{metrics['todayBookings']}**\n• Net receipts: **₹{metrics['todayTotal']:,.2f}**\n• Cash: ₹{metrics['todayCash']:,.2f} • UPI: ₹{metrics['todayUpi']:,.2f} • Bank: ₹{metrics['todayBank']:,.2f}" if language == "en" else (f"📅 **आजचा व्यवसाय अहवाल ({today_str}):**\n"
             f"• आजची नवीन बुकिंग्ज: **{metrics['todayBookings']}**\n"
-            f"• आजचे एकूण संकलन: **₹{metrics['todayTotal']:,.0f}**\n"
-            f"  - 💵 रोख (Cash): **₹{metrics['todayCash']:,.0f}**\n"
-            f"  - 📱 UPI / ऑनलाईन: **₹{metrics['todayUpi']:,.0f}**"
+            f"• आजचे एकूण संकलन: **₹{metrics['todayTotal']:,.2f}**\n"
+            f"  - 💵 रोख (Cash): **₹{metrics['todayCash']:,.2f}**\n"
+            f"  - 📱 UPI: **₹{metrics['todayUpi']:,.2f}** • Bank ₹{metrics['todayBank']:,.2f}"))
         )
 
     # 7. PAYMENT MODE - CASH ONLY
     elif has_any(["rokh", "cash", "kash", "rok", "कॅश", "रोख", "नगद"]):
         answer = (
-            f"💵 **रोख (Cash) संकलन तपशील:**\n"
-            f"• स्टॉलवर आतापर्यंत एकूण **₹{metrics['totalCash']:,.0f}** रोख जमा झाले आहे.\n"
-            f"• आजचे रोख संकलन: **₹{metrics['todayCash']:,.0f}** आहे."
+            (f"💵 **Cash receipts:**\n• Total: **₹{metrics['totalCash']:,.2f}**\n• Today: **₹{metrics['todayCash']:,.2f}**" if language == "en" else (f"💵 **रोख (Cash) संकलन तपशील:**\n"
+            f"• स्टॉलवर आतापर्यंत एकूण **₹{metrics['totalCash']:,.2f}** रोख जमा झाले आहे.\n"
+            f"• आजचे रोख संकलन: **₹{metrics['todayCash']:,.2f}** आहे."))
         )
 
     # 8. PAYMENT MODE - UPI / ONLINE ONLY
     elif has_any(["upi", "online", "digital", "gpay", "phonepe", "scanner", "ऑनलाईन", "यूपीआय", "ऑनलाइन"]):
         answer = (
-            f"📱 **UPI / ऑनलाईन संकलन तपशील:**\n"
-            f"• स्टॉलवर आतापर्यंत एकूण **₹{metrics['totalUpi']:,.0f}** UPI द्वारे जमा झाले आहे.\n"
-            f"• आजचे UPI संकलन: **₹{metrics['todayUpi']:,.0f}** आहे."
+            (f"📱 **UPI receipts:**\n• Total: **₹{metrics['totalUpi']:,.2f}**\n• Today: **₹{metrics['todayUpi']:,.2f}**" if language == "en" else (f"📱 **UPI संकलन तपशील:**\n"
+            f"• स्टॉलवर आतापर्यंत एकूण **₹{metrics['totalUpi']:,.2f}** UPI द्वारे जमा झाले आहे.\n"
+            f"• आजचे UPI संकलन: **₹{metrics['todayUpi']:,.2f}** आहे."))
         )
 
     # 9. PENDING DUES & BALANCE
     elif has_any(["baki", "pending", "balance", "thakit", "yeils", "dene", "shillak", "remaining", "बाकी", "थकीत", "शिल्लक"]):
         answer = (
-            f"⏳ **शिल्लक बाकी रक्कम तपशील:**\n"
-            f"• एकूण बाकी रक्कम: **₹{metrics['totalPending']:,.0f}**\n"
+            (f"⏳ **Outstanding balances:**\n• Total outstanding: **₹{metrics['totalPending']:,.2f}**\n• Open bookings: **{metrics['bookedCount']}**\n• Collection rate: **{metrics['collectionRate']}%**" if language == "en" else (f"⏳ **शिल्लक बाकी रक्कम तपशील:**\n"
+            f"• एकूण बाकी रक्कम: **₹{metrics['totalPending']:,.2f}**\n"
             f"• चालू बाकी असणाऱ्या मूर्ती: **{metrics['bookedCount']}**\n"
-            f"• एकूण कलेक्शन दर: **{metrics['collectionRate']}%** पूर्ण झाले आहे."
+            f"• एकूण कलेक्शन दर: **{metrics['collectionRate']}%** पूर्ण झाले आहे."))
         )
 
     # 8. STATUE COUNT / INVENTORY / BOOKING STATUS BREAKDOWN
     elif has_any(["murti", "statue", "statues", "idols", "booking", "bookings", "संख्या", "मूर्ती", "स्टॅच्यू", "kiti"]):
         answer = (
-            f"📋 **मूर्ती बुकिंग स्थिती तपशील:**\n"
+            (f"📋 **Booking status:**\n• Total: **{metrics['totalBookings']}**\n• Fully paid: **{metrics['paidCount']}**\n• Booked: **{metrics['bookedCount']}**\n• Cancelled: **{metrics['cancelledCount']}**" if language == "en" else (f"📋 **मूर्ती बुकिंग स्थिती तपशील:**\n"
             f"• एकूण नोंदणीकृत बुकिंग्ज: **{metrics['totalBookings']}**\n"
             f"  - 🟢 पूर्ण रक्कम जमा (PAID): **{metrics['paidCount']}**\n"
             f"  - 🟠 चालू बुकिंग (BOOKED/बाकी): **{metrics['bookedCount']}**\n"
-            f"  - 🔴 रद्द बुकिंग्ज (CANCELLED): **{metrics['cancelledCount']}**"
+            f"  - 🔴 रद्द बुकिंग्ज (CANCELLED): **{metrics['cancelledCount']}**"))
         )
 
     # 9. CANCELLED BOOKINGS
     elif has_any(["radd", "cancel", "cancelled", "rad", "रद्द", "कॅन्सल"]):
-        answer = f"🔴 आतापर्यंत एकूण **{metrics['cancelledCount']}** बुकिंग्ज रद्द (Cancelled) करण्यात आल्या आहेत."
+        answer = (f"🔴 **{metrics['cancelledCount']}** bookings have been cancelled." if language == "en" else (f"🔴 आतापर्यंत एकूण **{metrics['cancelledCount']}** बुकिंग्ज रद्द (Cancelled) करण्यात आल्या आहेत."))
 
     # 10. PAID / COMPLETED BOOKINGS
     elif has_any(["purna", "paid", "clear", "settled", "पूर्ण", "पेड"]):
-        answer = f"🟢 आतापर्यंत एकूण **{metrics['paidCount']}** ग्राहकांचे पूर्ण पेमेंट (PAID) जमा झाले आहे."
+        answer = (f"🟢 **{metrics['paidCount']}** bookings are fully paid." if language == "en" else (f"🟢 आतापर्यंत एकूण **{metrics['paidCount']}** ग्राहकांचे पूर्ण पेमेंट (PAID) जमा झाले आहे."))
 
     # 11. ALL OWNERS BREAKDOWN / COMPARISON
     elif has_any(["malak", "owner", "owners", "kamgiri", "perform", "sarv malak", "मालक", "कामगिरी", "सगळे"]):
         lines = ["👥 **सर्व सह-मालक संकलन तपशील:**\n"]
         for o in metrics.get("ownerStats", []):
-            lines.append(f"• **{o['name']}**: {o['count']} बुकिंग्ज | एकूण जमा: **₹{o['total']:,.0f}** (रोख: ₹{o['cash']:,.0f}, UPI: ₹{o['upi']:,.0f})")
+            lines.append(f"• **{o['name']}**: {o['count']} बुकिंग्ज | एकूण जमा: **₹{o['total']:,.2f}** (रोख: ₹{o['cash']:,.2f}, UPI: ₹{o['upi']:,.2f})")
+        if language == "en":
+            lines = ["👥 **Team collections:**"]
+            for o in metrics.get("ownerStats", []):
+                lines.append(f"• **{o['name']}**: {o['count']} bookings · Net ₹{o['total']:,.2f} (cash ₹{o['cash']:,.2f}, UPI ₹{o['upi']:,.2f})")
         answer = "\n".join(lines)
 
     # 12. TOTAL BUSINESS VALUE / OVERALL TURNOVER
     elif has_any(["ekun", "total", "turnover", "vyavsay", "turn over", "business", "sarv", "sagla", "एकूण", "व्यवसाय", "टर्नओव्हर"]):
         answer = (
-            f"📊 **{metrics['stallName']} एकूण व्यवसाय सारांश:**\n"
-            f"• एकूण व्यवसाय मूल्य: **₹{metrics['totalBusinessValue']:,.0f}**\n"
-            f"• एकूण जमा रक्कम: **₹{metrics['totalReceived']:,.0f}** ({metrics['collectionRate']}%)\n"
-            f"  - 💵 रोख (Cash): **₹{metrics['totalCash']:,.0f}**\n"
-            f"  - 📱 UPI / ऑनलाईन: **₹{metrics['totalUpi']:,.0f}**\n"
-            f"• ⏳ एकूण येणे बाकी: **₹{metrics['totalPending']:,.0f}**\n"
-            f"• एकूण मूर्ती बुकिंग्ज: **{metrics['totalBookings']}** (पूर्ण जमा: {metrics['paidCount']}, चालू: {metrics['bookedCount']})"
+            (f"📊 **{metrics['stallName']} business summary:**\n• Booking value: **₹{metrics['totalBusinessValue']:,.2f}**\n• Net receipts: **₹{metrics['totalReceived']:,.2f}** (collection rate {metrics['collectionRate']}%)\n• Cash: ₹{metrics['totalCash']:,.2f} • UPI: ₹{metrics['totalUpi']:,.2f}\n• Outstanding: **₹{metrics['totalPending']:,.2f}**\n• Bookings: {metrics['totalBookings']} (paid {metrics['paidCount']}, open {metrics['bookedCount']})" if language == "en" else (f"📊 **{metrics['stallName']} एकूण व्यवसाय सारांश:**\n"
+            f"• एकूण व्यवसाय मूल्य: **₹{metrics['totalBusinessValue']:,.2f}**\n"
+            f"• एकूण जमा रक्कम: **₹{metrics['totalReceived']:,.2f}** (सक्रिय बुकिंग्जचा वसुली दर {metrics['collectionRate']}%)\n"
+            f"  - 💵 रोख (Cash): **₹{metrics['totalCash']:,.2f}**\n"
+            f"  - 📱 UPI: **₹{metrics['totalUpi']:,.2f}**\n"
+            f"• ⏳ एकूण येणे बाकी: **₹{metrics['totalPending']:,.2f}**\n"
+            f"• एकूण मूर्ती बुकिंग्ज: **{metrics['totalBookings']}** (पूर्ण जमा: {metrics['paidCount']}, चालू: {metrics['bookedCount']})"))
         )
 
     # 13. DEFAULT SMART FALLBACK
     else:
         answer = (
-            f"📊 **स्टॉल संक्षिप्त माहिती:**\n"
-            f"• एकूण व्यवसाय: **₹{metrics['totalBusinessValue']:,.0f}**\n"
-            f"• एकूण संकलन: **₹{metrics['totalReceived']:,.0f}** (रोख: ₹{metrics['totalCash']:,.0f}, UPI: ₹{metrics['todayUpi']:,.0f})\n"
-            f"• येणे बाकी: **₹{metrics['totalPending']:,.0f}**\n"
-            f"• आजचे संकलन: **₹{metrics['todayTotal']:,.0f}** ({metrics['todayBookings']} बुकिंग्ज)\n\n"
-            f"💡 *टीप: तुम्ही 'aajche sankalan kiti?', 'sarvat jast baki konakade ahe?', किंवा 'shiv ne kiti kelya?' असे प्रश्न विचारू शकता.*"
+            (f"📊 **Stall summary:**\n• Booking value: **₹{metrics['totalBusinessValue']:,.2f}**\n• Net receipts: **₹{metrics['totalReceived']:,.2f}** (cash ₹{metrics['totalCash']:,.2f}, UPI ₹{metrics['totalUpi']:,.2f})\n• Outstanding: **₹{metrics['totalPending']:,.2f}**\n• Today: **₹{metrics['todayTotal']:,.2f}** ({metrics['todayBookings']} bookings)" if language == "en" else (f"📊 **स्टॉल संक्षिप्त माहिती:**\n"
+            f"• एकूण व्यवसाय: **₹{metrics['totalBusinessValue']:,.2f}**\n"
+            f"• एकूण संकलन: **₹{metrics['totalReceived']:,.2f}** (रोख: ₹{metrics['totalCash']:,.2f}, UPI: ₹{metrics['totalUpi']:,.2f})\n"
+            f"• येणे बाकी: **₹{metrics['totalPending']:,.2f}**\n"
+            f"• आजचे संकलन: **₹{metrics['todayTotal']:,.2f}** ({metrics['todayBookings']} बुकिंग्ज)\n\n"
+            f"💡 *टीप: तुम्ही 'aajche sankalan kiti?', 'sarvat jast baki konakade ahe?', किंवा 'shiv ne kiti kelya?' असे प्रश्न विचारू शकता.*"))
         )
 
     return {

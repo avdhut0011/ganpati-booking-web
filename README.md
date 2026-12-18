@@ -5,6 +5,18 @@ A production-grade, enterprise-ready Web & Cloud platform designed specifically 
 
 ---
 
+## Multi-stall administration
+
+A platform admin creates stalls with a dedicated stall admin, manages admin appointments and transfers staff. Each stall admin manages their own team and settings. See the [stall and user management guide](ACCESS.md#manage-stalls-and-users).
+
+## Production release
+
+Follow [the release checklist](RELEASE.md) for schema revisions, data safety, PostgreSQL recovery, Compose, Android packaging and deployed service verification.
+
+## Seasons, inventory and delivery
+
+Open **Dashboard → मूर्ती साठा व वितरण** to manage statues, record handovers and review booking history. The [operations guide](OPERATIONS.md) covers season selection, upgrades, automatic backups and safe restoration.
+
 ## 📸 Application Screenshots & Visual Tour
 
 ### 1. 🔐 Admin & Stall Owner Login Portal
@@ -38,7 +50,7 @@ Comprehensive business analytics, payment mode distribution, and co-owner collec
 ---
 
 ### 6. 📋 Full Bookings Management & Audit
-Complete management drawer for inline booking edits, status overrides, and administrative hard-deletions.
+Edit booking details while preserving payment, refund and cancellation history.
 ![Full Bookings Management](screenshots/08_all_bookings_management.png)
 
 ---
@@ -71,8 +83,8 @@ Add, edit, or deactivate stall co-owners, partners, and assign granular permissi
 ### 📝 2. High-Speed Counter Booking & Financial Settlement
 - **3-Step Streamlined Form:** Customer information, statue details with camera photo dropzone, and live balance calculator.
 - **Duplicate Statue Prevention:** Instant atomic validation prevents double-booking the same statue number.
-- **Smart Payment Settlement:** Partial advance tracking, one-click settlement to ₹0 balance, and audit trails.
-- **Cancellation Protection:** Track cancellation reasons and timestamps with a strict no-refund calculation policy.
+- **Smart Payment Settlement:** Record each installment in paise, see the collector and payment method, and reconcile daily totals in IST.
+- **Cancellation Protection:** Record full, partial or zero refunds and account separately for retained amounts. See the [payment and reconciliation guide](PAYMENTS.md).
 
 ### 📄 3. Dynamic Devanagari Vector PDF Receipts
 - **Branded Festival Invoices:** Automatically renders each stall's Marathi name, stall number, workshop address, and phone numbers.
@@ -173,8 +185,11 @@ cp .env.production.example .env
 
 Edit `backend/.env`:
 ```ini
-DATABASE_URL=postgresql://postgres:root@localhost:5432/ganpatidb
-JWT_SECRET=your-random-jwt-secret-key-2026
+DATABASE_URL=postgresql://postgres:<your-password>@localhost:5432/ganpatidb
+# Set independent random secrets as described below
+PRODUCTION=false
+JWT_SECRET=
+SETUP_KEY=
 GEMINI_API_KEY=your_gemini_api_key_here
 CORS_ORIGINS=["http://localhost:5173", "http://localhost:3000"]
 ```
@@ -199,26 +214,15 @@ npm run dev
 
 ---
 
-## 🔑 Default Login Credentials
+## Access and first setup
 
-| Role | Username | Password | Display Name |
-|---|---|---|---|
-| **Super Admin (Platform Provider)** | `admin` | `admin123` | सुपर अॅडमिन |
-| **Co-Owner 1** | `shiv` (or `शिव`) | `shiv123` | शिव |
-| **Co-Owner 2** | `rahul` (or `राहुल`) | `rahul123` | राहुल |
-| **Co-Owner 3** | `harshad` (or `हर्षद`) | `harshad123` | हर्षद |
+There are no default logins. Follow the [Phase 1 installation and upgrade guide](ACCESS.md) before starting the service. Existing installations need a password reset for any accounts still using the original demo passwords.
 
 ---
 
-## ☁️ AWS Free Tier Deployment (₹0 Cost)
+## AWS deployment
 
-This application is ready for 1-click deployment on the **AWS Free Tier**:
-
-1. **Backend (AWS EC2):** Run on `t3.micro` Ubuntu 22.04 (**750 hours/month Free**).
-2. **Frontend (AWS S3 + CloudFront):** Host static build on S3 with global CDN (**1 TB/month transfer Free**).
-3. **Photos & PDF Bills (AWS S3):** Set `USE_CLOUD_STORAGE=true` for direct cloud uploads (**5 GB Storage Free**).
-
-Complete step-by-step AWS guide is documented in [`AWS_DEPLOYMENT_GUIDE.md`](./AWS_DEPLOYMENT_GUIDE.md).
+See the [deployment guide](AWS_DEPLOYMENT_GUIDE.md) for API routing, TLS, private file storage and verification. Check the actual resource costs in your AWS account.
 
 ---
 

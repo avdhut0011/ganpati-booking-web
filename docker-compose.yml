@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   backend:
     build:
@@ -7,13 +5,22 @@ services:
       dockerfile: Dockerfile
     container_name: ganpati-backend
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/api/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     environment:
-      - DATABASE_URL=sqlite:////app/ganpati.db
-      - JWT_SECRET=${JWT_SECRET:-ganpati-super-secure-production-secret-2026}
+      - PRODUCTION=true
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/ganpati.db}
+      - AUTO_BACKUP=${AUTO_BACKUP:-true}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - SETUP_KEY=${SETUP_KEY:-}
       - JWT_EXPIRE_MINUTES=1440
-      - CORS_ORIGINS=["http://localhost", "http://localhost:80", "http://localhost:5173", "http://localhost:8000"]
+      - 'CORS_ORIGINS=${CORS_ORIGINS:-["http://localhost","https://localhost"]}'
       - USE_CLOUD_STORAGE=${USE_CLOUD_STORAGE:-false}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
@@ -22,8 +29,13 @@ services:
       - AWS_CLOUDFRONT_DOMAIN=${AWS_CLOUDFRONT_DOMAIN:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     volumes:
-      - ./backend/ganpati.db:/app/ganpati.db
+      - type: bind
+        source: ./backend/ganpati.db
+        target: /app/ganpati.db
+        bind:
+          create_host_path: false
       - ./backend/static/uploads:/app/static/uploads
+      - ./backend/backups:/app/backups
 
   frontend:
     build:
@@ -34,4 +46,5 @@ services:
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy

@@ -1,3 +1,6 @@
+from html import escape
+from uuid import uuid4
+import re
 import os
 import sys
 import base64
@@ -67,18 +70,21 @@ def generate_marathi_pdf(data: dict) -> dict:
     Generate a high-quality, beautifully formatted Marathi booking bill PDF
     matching the exact visual format of the sample bill.
     """
+    data = {k: escape(v) if isinstance(v, str) and k != "imageBase64" else v
+            for k, v in data.items()}
     booking_id = data.get("bookingId", "")
     booking_date = data.get("bookingDate", "")
     customer_name = data.get("customerName", "")
     mobile_number = data.get("mobileNumber", "")
     email_id = data.get("emailId", "-")
     statue_number = data.get("statueNumber", "")
-    payment_mode = data.get("paymentMode", "कॅश")
+    payment_mode = data.get("paymentMode") or ""
+    payment_mode = {"CASH": "कॅश", "BANK": "ऑनलाईन", "ONLINE": "ऑनलाईन"}.get(payment_mode.upper(), payment_mode.upper())
     booked_by_owner = data.get("bookedByOwner", "")
 
     # Statue photo HTML
     image_base64 = data.get("imageBase64", "")
-    if image_base64 and len(image_base64) > 50:
+    if image_base64 and re.fullmatch(r"data:image/(jpeg|png|webp|jpg);base64,[A-Za-z0-9+/=]+", image_base64):
         statue_img_html = f"""
         <div style="width:160px; height:170px; border-radius:14px; overflow:hidden;
                     border:3px solid #d35400; background:#fff; text-align:center; box-sizing:border-box;">
@@ -100,7 +106,7 @@ def generate_marathi_pdf(data: dict) -> dict:
     online_chk = "☑" if payment_mode == "ऑनलाईन" else "☐"
 
     # Dynamic owner checkboxes from DB owner list
-    owner_names = data.get("ownerNames", [])
+    owner_names = [escape(name) for name in data.get("ownerNames", [])]
     if not owner_names and booked_by_owner:
         owner_names = [booked_by_owner]
     owner_checkboxes_html = " &nbsp;&nbsp;&nbsp; ".join(
@@ -115,11 +121,11 @@ def generate_marathi_pdf(data: dict) -> dict:
 
     stall_name = data.get("stallName") or data.get("stall_name") or "सदिच्छा कला केंद्र"
     stall_number = data.get("stallNumber") or data.get("stall_number") or "स्टॉल क्र.१०"
-    location_address = data.get("locationAddress") or data.get("location_address") or "उदाजी महाराज म्युझियम ऑफ एज्युकेशन हेरिटेज, आकाशवाणी टॉवर जवळ, गंगापूर रोड, नाशिक"
-    contact_phone = data.get("contactPhone") or data.get("contact_phone") or "शिव : ९१५८१९९३००<br/>राहुल : ९६५७५०२१९१<br/>हर्षद : ८३९०००१३९०"
+    location_address = data.get("locationAddress") or data.get("location_address") or ""
+    contact_phone = data.get("contactPhone") or data.get("contact_phone") or ""
 
     def fmt(n):
-        return f"{n:,.0f}"
+        return f"{n:,.2f}"
 
     html_content = f"""<!DOCTYPE html>
 <html lang="mr">
@@ -344,7 +350,7 @@ def generate_marathi_pdf(data: dict) -> dict:
         <div class="info-row">
         </div>
         <div class="amt-pill" style="background:#ebf5fb; color:#2980b9;">
-          <span>₹ जमा रक्कम :</span> <span style="background:#fff; padding:2px 12px; border-radius:12px; font-size:15px;">₹ {fmt(advance_amt)}</span>
+          <span>₹ निव्वळ जमा :</span> <span style="background:#fff; padding:2px 12px; border-radius:12px; font-size:15px;">₹ {fmt(advance_amt)}</span>
         </div>
         <div class="amt-pill" style="background:#fadbd8; color:#c0392b;">
           <span>₹ बाकी रक्कम :</span> <span style="background:#fff; padding:2px 12px; border-radius:12px; font-size:16px; font-weight:800;">₹ {fmt(balance_amt)}</span>
@@ -352,7 +358,8 @@ def generate_marathi_pdf(data: dict) -> dict:
       </td>
       <td>
         <div style="font-weight:bold; color:#4a235a; margin-bottom:8px; font-size:14px;">
-          पेमेंट प्रकार:
+          {data.get("status", "")} • परतावा ₹{fmt(data.get("refundedAmount", 0))}<br/>
+          शेवटचे पेमेंट:
         </div>
         <div style="font-size:14.5px; font-weight:bold; margin-bottom:14px; color:#2c3e50;">
           {cash_chk} कॅश &nbsp;&nbsp;&nbsp; {upi_chk} UPI &nbsp;&nbsp;&nbsp; {online_chk} ऑनलाईन
@@ -397,7 +404,7 @@ def generate_marathi_pdf(data: dict) -> dict:
 </html>"""
 
     os.makedirs(settings.PDFS_DIR, exist_ok=True)
-    filename = f"Bill_{booking_id}.pdf"
+    filename = f"Bill_{uuid4().hex}.pdf"
     filepath = os.path.join(settings.PDFS_DIR, filename)
 
     browser_exe = get_browser_path()
@@ -419,10 +426,11 @@ def generate_marathi_pdf(data: dict) -> dict:
                 f"--print-to-pdf={abs_filepath}",
                 file_uri
             ]
-            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            
-            if os.path.exists(tmp_html_path):
-                os.remove(tmp_html_path)
+            try:
+                subprocess.run(cmd, check=True, timeout=20, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            finally:
+                if os.path.exists(tmp_html_path):
+                    os.remove(tmp_html_path)
 
             if os.path.exists(abs_filepath):
                 with open(abs_filepath, "rb") as f:

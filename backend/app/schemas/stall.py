@@ -20,6 +20,16 @@ class CreateStallRequest(BaseModel):
     logoUrl: Optional[str] = ""
     logo_url: Optional[str] = ""
 
+class StallAdministrator(BaseModel):
+    username: str
+    password: str
+    displayName: str = ""
+
+
+class ProvisionStallRequest(CreateStallRequest):
+    admin: StallAdministrator
+
+
 class UpdateStallRequest(BaseModel):
     stallName: Optional[str] = None
     stall_name: Optional[str] = None

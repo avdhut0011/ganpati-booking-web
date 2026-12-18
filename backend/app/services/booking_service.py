@@ -1,9 +1,13 @@
+from fastapi import HTTPException
+from app.services import ledger, operations
+from app.models.booking import Payment
+from app.routers.files import file_url
+from app.database import stall_rows
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import or_, case
 from datetime import datetime
 from app.models.booking import Booking
 from app.models.stall import Stall
-from app.models.admin import AdminUser
 from app.schemas.booking import CreateBookingRequest
 from app.services.image_service import save_statue_image
 from app.services.pdf_service import generate_marathi_pdf
@@ -14,7 +18,7 @@ def _get_pdf_context(db: Session) -> dict:
     """Fetch active owner names and stall details for PDF generation (excludes superadmin)."""
     owner_names = admin_service.get_active_owner_names(db)
     
-    stall = db.query(Stall).first()
+    stall = db.get(Stall, db.info["stall_id"])
     ctx = {"ownerNames": owner_names}
     if stall:
         ctx["stallName"] = stall.stall_name
@@ -23,36 +27,20 @@ def _get_pdf_context(db: Session) -> dict:
         ctx["contactPhone"] = stall.contact_phone
     return ctx
 
-def generate_booking_id(db: Session) -> str:
-    year = datetime.utcnow().year
-    prefix = f"GB-{year}-"
-    
-    last_booking = db.query(Booking).filter(Booking.booking_id.like(f"{prefix}%")).order_by(Booking.id.desc()).first()
-    if last_booking:
-        try:
-            last_num = int(last_booking.booking_id.split("-")[-1])
-            new_num = last_num + 1
-        except Exception:
-            new_num = 1
-    else:
-        new_num = 1
-        
-    return f"{prefix}{new_num:04d}"
-
 def validate_statue_unique(db: Session, statue_number: str, exclude_booking_id: str = None) -> tuple[bool, str]:
-    query = db.query(Booking).filter(
-        Booking.statue_number == statue_number,
-        Booking.booking_status.in_(["BOOKED", "PAID"])
-    )
-    if exclude_booking_id:
-        query = query.filter(Booking.booking_id != exclude_booking_id)
-        
-    existing = query.first()
+    existing = operations.occupied(db, statue_number, exclude_booking_id)
     if existing:
         return False, f"मूर्ती क्रमांक '{statue_number}' आधीच बूक आहे (आयडी: {existing.booking_id}, ग्राहक: {existing.customer_name})"
     return True, ""
 
-def create_booking(db: Session, data: CreateBookingRequest) -> dict:
+def create_booking(db: Session, data: CreateBookingRequest, user) -> dict:
+    price = ledger.paise(data.totalAmount)
+    deposit = ledger.paise(data.advanceAmount)
+    if not price or deposit > price:
+        raise HTTPException(422, "Enter a positive total and an advance no greater than the total")
+    ledger.method(data.paymentMode)
+    operations.lock_stall(db, active=True)
+    data.statueNumber = data.statueNumber.strip()
     is_valid, msg = validate_statue_unique(db, data.statueNumber)
     if not is_valid:
         return {
@@ -64,15 +52,15 @@ def create_booking(db: Session, data: CreateBookingRequest) -> dict:
             "balanceAmount": 0
         }
         
-    booking_id = generate_booking_id(db)
+    operations.ensure_statue(db, data.statueNumber, price)
+    booking_id = operations.next_reference(db)
     image_url = save_statue_image(data.statueImageBase64, booking_id)
     
-    total = float(data.totalAmount) if data.totalAmount else 0.0
-    advance = float(data.advanceAmount) if data.advanceAmount else 0.0
-    balance = Math_max_zero = max(0.0, total - advance)
+    total, advance = price / 100, deposit / 100
+    balance = (price - deposit) / 100
     status = "PAID" if balance <= 0 else "BOOKED"
     
-    booking_date = data.bookingDate if data.bookingDate else datetime.now().strftime("%d/%m/%Y")
+    booking_date = data.bookingDate if data.bookingDate else ledger.today().strftime("%d/%m/%Y")
     
     pdf_context = _get_pdf_context(db)
     pdf_data = generate_marathi_pdf({
@@ -93,6 +81,8 @@ def create_booking(db: Session, data: CreateBookingRequest) -> dict:
     })
     
     new_booking = Booking(
+        season=db.info["season"],
+        stall_id=db.info["stall_id"],
         booking_id=booking_id,
         booking_date=booking_date,
         customer_name=data.customerName,
@@ -110,107 +100,138 @@ def create_booking(db: Session, data: CreateBookingRequest) -> dict:
     )
     
     db.add(new_booking)
+    db.flush()
+    if deposit:
+        ledger.record(db, new_booking, user, data.bookedByOwner, "ADVANCE", deposit, data.paymentMode)
+    operations.audit(db, new_booking, user, "CREATE")
     db.commit()
     db.refresh(new_booking)
     
     return {
         "success": True,
         "bookingId": booking_id,
-        "pdfUrl": pdf_data.get("pdfUrl", ""),
+        "pdfUrl": file_url(new_booking, "pdf"),
         "pdfBase64": pdf_data.get("pdfBase64", ""),
         "balanceAmount": balance,
         "message": f"बुकिंग यशस्वीरीत्या नोंदवले गेले! बुकिंग आयडी: {booking_id}"
     }
 
-def mark_booking_paid(db: Session, booking_id: str, mode: str, owner: str, amount: float = None) -> dict:
-    booking = db.query(Booking).filter(Booking.booking_id == booking_id).first()
-    if not booking:
-        return {"success": False, "message": f"बुकिंग आयडी '{booking_id}' सापडला नाही"}
-        
-    if booking.booking_status == "PAID":
-        return {"success": False, "message": f"बुकिंग आयडी '{booking_id}' आधीच PAID (पूर्ण जमा) आहे"}
-    if booking.booking_status == "CANCELLED":
-        return {"success": False, "message": f"बुकिंग आयडी '{booking_id}' रद्द (CANCELLED) आहे"}
-        
-    current_balance = float(booking.balance_amount or 0)
-    current_advance = float(booking.advance_amount or 0)
-    total = float(booking.total_amount or 0)
-
-    # Determine deposit amount: use provided amount, fallback to full remaining balance
-    if amount is not None and amount > 0:
-        pay_amount = min(float(amount), current_balance)  # Cap to current balance
-    else:
-        pay_amount = current_balance  # Full remaining balance
-
-    if pay_amount <= 0:
-        return {"success": False, "message": "जमा करायची रक्कम ₹0 पेक्षा जास्त असावी."}
-
-    new_advance = current_advance + pay_amount
-    new_balance = max(0.0, total - new_advance)
-
-    booking.advance_amount = new_advance
-    booking.balance_amount = new_balance
-
-    if new_balance <= 0:
-        booking.booking_status = "PAID"
-        booking.balance_amount = 0.0
-    else:
-        booking.booking_status = "BOOKED"
-
-    booking.final_payment_date = datetime.now().strftime("%d/%m/%Y")
-    booking.final_payment_mode = mode or "कॅश"
-    booking.final_payment_owner = owner or ""
-
-    # Regenerate updated Marathi PDF bill with new figures
-    pdf_context = _get_pdf_context(db)
-    pdf_data = generate_marathi_pdf({
-        "bookingId": booking.booking_id,
-        "bookingDate": booking.booking_date,
-        "customerName": booking.customer_name,
-        "mobileNumber": booking.mobile_number,
-        "emailId": booking.email_id or "-",
-        "statueNumber": booking.statue_number,
-        "totalAmount": total,
-        "advanceAmount": new_advance,
-        "balanceAmount": new_balance,
-        "paymentMode": mode or "कॅश",
-        "bookedByOwner": booking.booked_by_owner,
-        "status": booking.booking_status,
-        "imageBase64": "",
-        **pdf_context
+def refresh_receipt(db, b):
+    rows = ledger.entries(b)
+    refunded = sum(p.amount_paise for p in rows if p.kind == "REFUND")
+    pdf = generate_marathi_pdf({
+        "bookingId": b.booking_id, "bookingDate": b.booking_date,
+        "customerName": b.customer_name, "mobileNumber": b.mobile_number,
+        "emailId": b.email_id or "-", "statueNumber": b.statue_number,
+        "totalAmount": b.total_amount, "advanceAmount": b.advance_amount,
+        "balanceAmount": b.balance_amount, "refundedAmount": refunded / 100,
+        "paymentMode": b.final_payment_mode or b.payment_mode,
+        "bookedByOwner": b.booked_by_owner, "status": b.booking_status,
+        **_get_pdf_context(db)
     })
+    b.pdf_bill_url = pdf.get("pdfUrl") or ""
 
-    if pdf_data.get("pdfUrl"):
-        booking.pdf_bill_url = pdf_data["pdfUrl"]
 
-    db.commit()
+def change_money(db, booking_id, user, owner, operation, data):
+    operations.lock_stall(db)
+    b = ledger.locked_booking(db, booking_id)
+    if not b:
+        return {"success": False, "message": "बुकिंग सापडले नाही"}
+    paying = operation == "PAYMENT"
+    cancelling = operation == "CANCEL"
+    raw = data.amount if paying else data.refundAmount
+    if not paying and data.refundAmount and not (data.reason or "").strip():
+        raise HTTPException(422, "Please enter the reason for this refund")
+    if raw is None:
+        raise HTTPException(422, "Enter the amount collected")
+    amount = ledger.paise(raw)
+    if not amount and not cancelling:
+        raise HTTPException(422, "Amount must be positive")
+    mode = data.mode if paying else data.refundMode
+    key = f"{operation}:{data.requestId}" if data.requestId else None
+    if key:
+        previous = stall_rows(db, Payment).filter_by(request_id=key).first()
+        if previous:
+            if (previous.booking_row_id != b.id or previous.recorded_by != user.id
+                    or previous.amount_paise != amount or previous.mode != ledger.method(mode)
+                    or previous.collector != owner or (not paying and previous.reason != data.reason)):
+                raise HTTPException(409, "Request ID already used for another transaction")
+            return result(b, "ही नोंद आधीच जतन झाली आहे.")
 
-    if new_balance <= 0:
-        msg = f"बुकिंग आयडी {booking_id} ची पूर्ण बाकी रक्कम (₹{pay_amount:,.0f}) जमा झाली असून स्टेटस 'PAID' (पूर्ण जमा) झाले आहे!"
+    before = operations.snapshot(b)
+    if cancelling and b.fulfillment in ("DISPATCHED", "COMPLETED"):
+        raise HTTPException(409, "Dispatch or handover already recorded")
+    rows = ledger.materialize(db, b)
+    net = sum(ledger.signed(p) for p in rows)
+    if net != ledger.paise(b.advance_amount, legacy=True):
+        raise HTTPException(409, "Payment history and balance disagree. Review this booking.")
+    if data.expectedNet is not None and ledger.paise(data.expectedNet) != net:
+        raise HTTPException(409, "रक्कम बदलली आहे. बुकिंग पुन्हा शोधा.")
+    if user.role == "owner" and not paying:
+        from app.models.operations import Review
+        if cancelling != (b.booking_status in ("BOOKED", "PAID")):
+            raise HTTPException(409, "Booking status changed")
+        if amount > net:
+            raise HTTPException(422, "Refund exceeds the amount held")
+        if stall_rows(db, Review).filter_by(booking_id=booking_id, decision=None).first():
+            raise HTTPException(409, "Awaiting manager review")
+        db.add(Review(stall_id=b.stall_id, season=b.season, booking_id=booking_id,
+                      operation=operation, amount=amount, expected=net, mode=ledger.method(data.refundMode),
+                      requester=user.username, reason=(data.reason or "").strip()[:500]))
+        operations.log(db, "REQUEST_" + operation, booking_id)
+        db.commit()
+        return {"success": True, "pending": True, "message": "मंजुरीसाठी पाठवले. अद्याप व्यवहार झालेला नाही."}
+    if paying:
+        if b.booking_status != "BOOKED":
+            raise HTTPException(409, "Only open bookings accept payments")
+        price = ledger.paise(b.total_amount, legacy=True)
+        if amount > price - net:
+            raise HTTPException(422, "Payment exceeds the outstanding balance")
+        payment = ledger.record(db, b, user, owner, "PAYMENT", amount, mode, key)
+        net += amount
+        b.balance_amount = (price - net) / 100
+        b.booking_status = "PAID" if price == net else "BOOKED"
+        b.final_payment_date = ledger.local_time(payment.occurred_at).strftime("%d/%m/%Y")
+        b.final_payment_mode, b.final_payment_owner = mode, owner
+        message = f"₹{amount/100:,.2f} जमा झाले. बाकी ₹{b.balance_amount:,.2f}"
     else:
-        msg = f"बुकिंग आयडी {booking_id} ची जमा रक्कम ₹{pay_amount:,.0f} नोंदवली गेली! नवीन जमा रक्कम: ₹{new_advance:,.0f} | नवीन बाकी येणे: ₹{new_balance:,.0f}"
-
-    return {"success": True, "message": msg}
-
-def cancel_booking(db: Session, booking_id: str, reason: str, owner: str) -> dict:
-    booking = db.query(Booking).filter(Booking.booking_id == booking_id).first()
-    if not booking:
-        return {"success": False, "message": f"बुकिंग आयडी '{booking_id}' सापडला नाही"}
-        
-    if booking.booking_status == "CANCELLED":
-        return {"success": False, "message": f"बुकिंग आयडी '{booking_id}' आधीच रद्द (CANCELLED) आहे"}
-        
-    booking.booking_status = "CANCELLED"
-    booking.cancellation_reason = reason or "ग्राहकाची विनंती"
-    booking.cancellation_owner = owner or ""
-    booking.cancellation_timestamp = datetime.utcnow()
-    
+        if cancelling:
+            if b.booking_status not in ("BOOKED", "PAID"):
+                raise HTTPException(409, "Already cancelled")
+            b.booking_status = "CANCELLED"
+            b.fulfillment = "CANCELLED"
+            b.cancellation_reason = data.reason or "ग्राहकाची विनंती"
+            b.cancellation_owner = owner
+            b.cancellation_timestamp = datetime.utcnow()
+        elif b.booking_status != "CANCELLED":
+            raise HTTPException(409, "Only cancelled bookings can be refunded")
+        if amount > net:
+            raise HTTPException(422, "Refund exceeds the amount held")
+        if amount:
+            ledger.record(db, b, user, owner, "REFUND", amount, mode, key, data.reason)
+        net -= amount
+        b.balance_amount = 0
+        message = f"बुकिंग रद्द • परत केले ₹{amount/100:,.2f} • ठेवले ₹{net/100:,.2f}"
+    b.advance_amount = net / 100
+    refresh_receipt(db, b)
+    operations.audit(db, b, user, operation, before)
     db.commit()
-    return {"success": True, "message": f"बुकिंग आयडी {booking_id} यशस्वीरित्या रद्द (CANCELLED) करण्यात आले आहे."}
+    return result(b, message)
+
+
+def result(b, message):
+    return {"success": True, "message": message, "pdfUrl": file_url(b, "pdf"),
+            "booking": _booking_to_dict(b)}
+
 
 def _booking_to_dict(b: Booking) -> dict:
     """Serialize a Booking ORM object to a camelCase dict safe for JSON."""
+    rows = ledger.entries(b)
     return {
+        **operations.handover_fields(b),
+        "transactions": [ledger.as_dict(p) for p in rows],
+        "grossAmount": sum(p.amount_paise for p in rows if p.kind != "REFUND") / 100,
+        "refundedAmount": sum(p.amount_paise for p in rows if p.kind == "REFUND") / 100,
         "id": b.id,
         "rowIndex": b.id,
         "bookingId": b.booking_id or "",
@@ -219,14 +240,14 @@ def _booking_to_dict(b: Booking) -> dict:
         "mobileNumber": b.mobile_number or "",
         "emailId": b.email_id or "-",
         "statueNumber": b.statue_number or "",
-        "statueImageUrl": b.statue_image_url or "",
+        "statueImageUrl": file_url(b, "photo"),
         "totalAmount": float(b.total_amount or 0),
         "advanceAmount": float(b.advance_amount or 0),
-        "balanceAmount": float(b.balance_amount or 0),
+        "balanceAmount": 0 if b.booking_status == "CANCELLED" else float(b.balance_amount or 0),
         "paymentMode": b.payment_mode or "",
         "bookedByOwner": b.booked_by_owner or "",
         "bookingStatus": b.booking_status or "BOOKED",
-        "pdfBillUrl": b.pdf_bill_url or "",
+        "pdfBillUrl": file_url(b, "pdf"),
         "finalPaymentDate": b.final_payment_date or "",
         "finalPaymentMode": b.final_payment_mode or "",
         "cancellationReason": b.cancellation_reason or "",
@@ -238,18 +259,19 @@ def _booking_to_dict(b: Booking) -> dict:
 
 def search_booking(db: Session, query: str) -> dict:
     search_term = f"%{query}%"
-    booking = db.query(Booking).filter(
+    booking = stall_rows(db, Booking).filter(
         or_(
             Booking.booking_id == query,
             Booking.mobile_number == query,
             Booking.customer_name.ilike(search_term),
             Booking.statue_number.ilike(search_term)
         )
-    ).first()
+    ).order_by(case((Booking.booking_id == query, 0), (Booking.booking_status == "CANCELLED", 2),
+                    else_=1), Booking.id.desc()).first()
     if not booking:
         return {"success": False, "booking": None, "message": f"'{query}' साठी कोणतेही जुळणारे बुकिंग रेकॉर्ड सापडले नाही."}
     return {"success": True, "booking": _booking_to_dict(booking), "message": "बुकिंग सापडली"}
 
 def get_all_bookings(db: Session) -> list:
-    bookings = db.query(Booking).order_by(Booking.id.desc()).all()
+    bookings = stall_rows(db, Booking).order_by(Booking.id.desc()).all()
     return [_booking_to_dict(b) for b in bookings]

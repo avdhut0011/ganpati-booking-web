@@ -1,0 +1,81 @@
+name: Release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npm test && npm run build
+        working-directory: frontend
+      - run: python -m pip install -r requirements-dev.txt
+        working-directory: backend
+      - run: python -B -m unittest -v test_security
+        working-directory: backend
+      - run: python -B check_deployment.py
+        working-directory: backend
+      - name: Exercise disposable PostgreSQL and recovery
+        working-directory: backend
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          python -B check_postgres.py
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install httpx uvicorn
+      - name: Start an isolated Compose deployment
+        run: |
+          touch backend/ganpati.db
+          echo "JWT_SECRET=$(openssl rand -hex 48)" > .env
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --retry 5 --retry-connrefused http://127.0.0.1/api/health/ready
+          python backend/check_deployment.py --api http://127.0.0.1
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - working-directory: frontend
+        env:
+          VITE_API_ORIGIN: https://verification.example.invalid
+        run: npm ci && npm run android:sync
+      - working-directory: frontend/android
+        run: bash gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Allow emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          working-directory: frontend/android
+          script: bash gradlew --no-daemon :app:connectedDebugAndroidTest

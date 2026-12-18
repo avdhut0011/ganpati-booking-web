@@ -1,0 +1,30 @@
+.ops-season, .ops-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.ops-season small { color: var(--text-muted); }
+.ops-season select { margin-left: 10px; }
+.ops input:not([type=checkbox]), .ops select, .ops-season select, .ops button:not(.btn) {
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--secondary);
+  background: white;
+  max-width: 100%;
+}
+.ops button { cursor: pointer; }
+.ops button[aria-pressed=true], .ops button:not(.btn):hover { background: var(--secondary); color: white; }
+.ops-form { margin: 16px 0; background: #fff8ef; padding: 16px; border-radius: 12px; }
+.ops-form .ops-row, .ops-row.ops-form { align-items: end; }
+.ops-form label { display: grid; gap: 4px; font-size: 13px; max-width: 100%; }
+.ops-form label:has(input[type=checkbox]) { display: block; padding: 10px 0; }
+.ops-scroll { margin-top: 14px; overflow-x: auto; }
+.ops-scroll table { min-width: 600px; }
+.ops p { margin: 10px 0; overflow-wrap: anywhere; }
+.ops details { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ops summary { cursor: pointer; font-weight: 600; color: var(--secondary); }
